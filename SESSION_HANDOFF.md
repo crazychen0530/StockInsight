@@ -2,6 +2,8 @@
 
 更新时间：2026-10-13，Asia/Shanghai。当前工作目录 `/home/crazychen/myprojects/StockInsight`。
 
+> 最新运维修复：用户随后明确授权修复开发scheduler重启。开发数据库原为exited255且restart=no，scheduler为unless-stopped，导致storage_error循环；已恢复原db并将其策略统一为unless-stopped（同时更新compose.yaml）。scheduler自行恢复，4股更新至2026-10-13、0失败，重启计数稳定61。无Schema/migration/生产改动，开发API/web保持停止。28项配置/调度测试、Ruff及11项生产HTTPS检查通过，未重启Docker/WSL。当前修复分支feature/dev-scheduler-recovery，基线main/缓存origin/main为0442fe4；本次仅本地提交，未获新一轮merge/push授权。开发库最初退出原因仍未知，原M6风险不改判，无需买服务器。下次可复制：按AGENTS读取交接，复核开发db健康与scheduler重启计数，根据用户授权决定将本次修复合并推送；不要自动重启生产或开启公网窗口。
+
 > 最新状态：2026-10-13 已获授权更新前端并合并推送，学习页部署为 `stockinsight-production-proxy:learn-20261013`，实际入口 `https://localhost:18443/learn`（原邀请认证不变），生产浏览器验收通过。Git交付结果见文末最新记录。无运行中匿名代理，不自动开启公网窗口。原M6未验收事项保持。
 
 ## 1. 本轮授权与范围

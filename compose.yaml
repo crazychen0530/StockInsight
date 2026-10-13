@@ -3,6 +3,9 @@ name: stockinsight-local
 services:
   db:
     image: postgres:16-bookworm
+    # Keep the scheduler's database available after an unexpected daemon restart.
+    # Explicit docker compose stop still leaves this service stopped.
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-stockinsight}
       POSTGRES_USER: ${POSTGRES_USER:-stockinsight}

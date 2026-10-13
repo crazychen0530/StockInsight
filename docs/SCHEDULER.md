@@ -62,6 +62,14 @@ docker compose stop scheduler
 ```
 
 
+## 开发环境依赖恢复（2026-10-13）
+
+实际故障：开发db退出255、restart=no，scheduler为unless-stopped，累计重启61次并报scheduler_storage_error。数据库停止的最初原因未知，非本次前端代理更新造成（开发库停止时间早于代理更新）。修复为compose.yaml的db也设置unless-stopped，并通过docker update更新原容器策略、docker start恢复原库，无重建/清卷。scheduler随后自行恢复，4只股票更新至2026-10-13、failed_jobs=0。
+
+Compose启动仍以db的service_healthy检查为门禁；Docker daemon自身恢复不会执行Compose依赖排序，数据库尚未就绪时scheduler可能短暂重试。策略修复避免数据库永不恢复导致的持续循环，不保证零次启动重试。明确docker compose stop db仍会保持停止；需要暂停开发环境时先stop scheduler再stop db。不要把开发scheduler接入生产数据库。开发API/web保持停止，不为调度额外启动。
+
+验证命令：`PYTHONPATH=backend:. .venv/bin/python -m pytest deploy/tests/test_local_compose.py backend/tests/test_config.py backend/tests/test_scheduler.py -q`，本次28 passed；Compose测试只使用fixture密码并禁用.env加载，不连接数据库。实际开发库revision仍0001_initial_schema，4股最大交易日均2026-10-13；生产服务StartedAt不变且原11项HTTPS门禁通过。未做整机/daemon重启演练。
+
 ## 网页策略增补（2026-10-12）
 
 启用SOURCE_POLICY_DIRECTORY时，调度Provider每次股票请求读取网页持久策略，优先于MARKET_DATA_DAILY_INTERFACE；无需重启。单股请求内策略不变，下只股票可读取新值。东方财富优先模式在上游失败/无效/空/目标日未就绪时尝试腾讯，两者都经过日历与ReadyProvider检查；dynamic daily_source确保SourceProvider校验实际来源。原成功范围防重与attempted交易日逻辑不变，保存策略不会立即重试当日已尝试任务；若要立即重试失败，仍通过已有明确CLI/重启操作，教程不声称保存即触发采集。当前4只覆盖和17:30时间不变，HTTP不运行采集。详见[网页策略](MARKET_DATA_PROVIDER.md#网页策略与可追溯备用2026-10-12)。
