@@ -7,7 +7,7 @@ import { chromium } from 'playwright'
 const args = Object.fromEntries(process.argv.slice(2).reduce((rows, value, i, all) => i % 2 ? rows : [...rows, [value, all[i + 1]]], []))
 const origin = args['--origin']
 assert.equal(new URL(origin).hostname, 'localhost')
-assert(Number(new URL(origin).port) >= 19000 && Number(new URL(origin).port) <= 19999)
+assert(new URL(origin).port === '18443' || (Number(new URL(origin).port) >= 19000 && Number(new URL(origin).port) <= 19999))
 const password = fs.readFileSync('secrets/production/preview_password', 'utf8').trim()
 const ca = fs.readFileSync(args['--ca'])
 const fingerprint = await new Promise((resolve, reject) => {

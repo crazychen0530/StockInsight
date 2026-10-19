@@ -235,3 +235,7 @@ python3 scripts/verify_production.py
 ## 2026-10-19 第一轮分析API与前端配套发布准备
 
 已构建API/只读前端候选，并以现有si_api账户在独立本机HTTPS栈核验真实数据，完成旧配套→新API→新配套→旧前端→旧配套的逆序回滚；原服务/业务表内容未变。现有18443尚未切换。不可变镜像、实测数据问题、证据、仅更新API/proxy的具体命令和回滚见[本轮发布说明](ANALYSIS_RELEASE_20261019.md)。后续发布必须同时考虑API与前端、保持analysis只读配置挂载；不使用会同时更新采集/监控或执行migration的全服务操作。
+
+## 2026-10-19 实际应用第一轮API与前端
+
+用户明确授权后已按先API后proxy仅更新现有两个服务，18443的28项HTTP及真实桌面/390px验收通过；原CA/认证/端口、其他容器和三表数据未变。私有env镜像值已同步，今后重建API需保留`deploy/compose.analysis.yaml`。来源共享配置切为eastmoney/revision1，历史数据不重写；scheduler已读到新配置但其Provider真实探测仍失败，不能声称自动采集已恢复。具体证据、数据问题、回滚点与旧备份回执限制见[实际发布报告](ANALYSIS_PUBLISHED_20261019.md)。

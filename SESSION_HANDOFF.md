@@ -1,5 +1,19 @@
 # StockInsight 会话交接
 
+## 2026-10-19：现有18443已发布，来源已切东方财富（最新）
+
+用户明确要求切换东方财富、仅更新现有API与代理再验收18443；已完成。详见[实际发布报告](docs/ANALYSIS_PUBLISHED_20261019.md)。
+
+- API已切753f7289c050，proxy已切df50f2668a3f，按先API后proxy、--no-deps/--no-build/--pull never局部应用；原CA、邀请认证、端口保留，analysis只读配置挂载生效。私有.env.production仅同步两个不可变镜像ID，原私有文件备份在Git忽略证据目录，不提交。
+- 共享来源通过SourcePolicyRepository原子修改tencent/revision0→eastmoney/revision1，11:37:32；API GET及未重启scheduler读取均确认。仅东方财富，不静默回退；历史腾讯数据不重采、不更改标签。
+- 本轮45项deploy/tests通过；实际28项HTTP检查与真实桌面/390px浏览器、严格CA/主机名、认证/禁写、日期卡一致、只读来源页/学习页通过，页面异常0。API最终healthy。前端验收脚本仅允许额外的本机18443端口，业务构建未变，未重跑439/52功能套件。原非API/proxy容器ID/镜像/StartedAt和三表内容哈希不变，无migration或业务写入。
+- 证据 `data/releases/analysis-live-20261019-113729/manifest.json`，同目录browser.json/source-diagnostics.json/真实截图。失败自动回退未触发；旧API778c28ec3245、旧proxy1d0f94adc483保留，之前独立五阶段回滚仍可参考，不冒充在18443主动回滚。
+- 数据问题：东方财富宿主HTTP200/Provider188条；000016.SZ同样158条、最新9月3日，8缺口不能靠换源补齐，需原始公告核验。直接HTTPS已读到000001/600519/300750/600036/000016上市日期，但未写stocks；当前体检pending/incomplete仍符合事实。
+- 关键未完成：scheduler容器东方财富Provider两次provider_unavailable，直接HTTP另见RemoteDisconnected，宿主同源成功；仅确认策略已切，不能称自动采集恢复。按用户仅更新API/proxy约束未改其容器/网络。备份回执仍10月12日11:30，非新备份，不代表满足当前RPO。
+- 原四份未提交文档及扩展评估完整保留；本轮局部发布、验收脚本与文档作范围明确本地提交，未合并main、push或开公网，无需购买服务器。
+
+下一会话可复制：按AGENTS和docs/ANALYSIS_PUBLISHED_20261019.md读取现有发布状态，先只读定位scheduler容器东方财富访问失败与宿主差异；取得具体授权后修复并有界验收，不重启整栈。随后设计受控上市资料补采和公告核验的有限停牌登记更新；保留原失败任务与来源/获取时间。检查旧备份回执根因；不要将API发布成功当成数据或采集链路成功，不自动合并/push或开公网。
+
 ## 2026-10-19：API/前端配套发布准备完成（最新）
 
 用户要求准备配套发布并验证真实数据状态与回滚；本轮完成准备和独立验收，尚未更新现有18443服务。详见[发布报告及待执行命令](docs/ANALYSIS_RELEASE_20261019.md)。
