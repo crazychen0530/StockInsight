@@ -1,11 +1,14 @@
 """Safe degradation of local evidence inputs and service error boundaries."""
 
+from datetime import UTC, date, datetime
 from unittest.mock import MagicMock
 
 import pytest
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.core.errors import ApplicationError
+from app.jobs.scheduler import TradingCalendar
+from app.jobs.trading_halts import TradingHalts
 from app.services.stock_analysis import StockAnalysisService
 
 
@@ -37,3 +40,19 @@ def test_coverage_bounds_and_storage_errors_are_safe():
         service.coverage(["000001.SZ"])
     assert error.value.code == "stock_query_unavailable"
     assert "private-password" not in str(error.value)
+
+
+@pytest.mark.parametrize("reason", ["halt_registry_unavailable", "halt_registry_invalid"])
+def test_coverage_with_untrusted_halts_stays_pending(monkeypatch, reason):
+    day = date(2026, 10, 19)
+    calendar = TradingCalendar("fixture_simulated", day, day, frozenset({day}))
+    service = StockAnalysisService(MagicMock(), clock=lambda: datetime(2026, 10, 19, 8, tzinfo=UTC))
+    monkeypatch.setattr(service, "context", lambda: (calendar, None, [reason]))
+    repository = MagicMock()
+    repository.counts.return_value = [("000001.SZ", day, 1)]
+    repository.total.return_value = 1
+    monkeypatch.setattr("app.services.stock_analysis.CoverageRepository", lambda _: repository)
+    result = service.coverage(["000001.SZ", "000002.SZ"])
+    assert [row.status for row in result.items] == ["pending", "no_data"]
+    monkeypatch.setattr(service, "context", lambda: (calendar, TradingHalts(()), []))
+    assert service.coverage(["000001.SZ"]).items[0].status == "available"

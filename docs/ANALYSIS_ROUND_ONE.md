@@ -26,6 +26,36 @@
 
 搜索的`available`只表示最近行情日期匹配当前已知预期（有限停牌可调整），`stale`表示早于预期，`pending`表示日历无法判断或出现未来行情；均不声称整个区间完整。详情体检提供实际缺口。相同快照保证内部一致性，不保证上游行情真实无误。不复权价格观察不代表总回报、上涨概率或买卖建议。
 
+## 单股分析概览第一阶段复核（2026-10-19）
+
+当前源码已具备上述API、详情健康卡、搜索覆盖标记、确定性摘要及分层展示，本次在已有实现上补齐边界，没有新建重复接口或更改Schema。以下规则补充原规则表：
+
+- `health.status`优先级仍为：全历史无行情`no_data`；区间有缺失或异常日期`incomplete`；其他不确定原因`pending`；否则`complete`。`indicator_status`独立报告复算结果，摘要同时要求`complete`和`verified`。
+- 均线前置历史不能只从首条已采行情开始检查。对显示区间首日，额外向前核对最多59个非停牌交易日，以下限上市日为界；所需日期早于首条已采记录时也计为输入缺口。上市早于日历覆盖且不足59条已采前置历史时，无法证明更早输入完整，返回`indicator_input_coverage_unknown`。影响MA窗口之外的更早缺口不阻断当前区间。
+- 新上市股票按上市后的真实会话判断；完整20条可生成收盘相对MA20观察，MA60仍允许为空。历史不足20条不生成摘要。周末空区间、上市前区间等没有符合条件的已收盘会话时返回`no_closed_sessions_in_range`，已有其他历史也不能把该区间标为已核验。全部会话均有有限停牌公告豁免的区间仍按公告检查，不等同于没有会话。
+- 指标逐条比较MA5/20/60和`calculation_version`，旧版数值碰巧相同也不能通过。不同步时图中及选中日期卡不展示均线值；折叠明细保留持久记录供核查，上方健康卡持续显示待重算原因。
+- 停牌登记缺失或损坏时，搜索中已有行情股票保持`pending`（待核验），不声称最近日期已核验或已过期；无行情仍为`no_data`。登记可靠后才按有限停牌调整预期日期。搜索覆盖不检查上市以来完整性，不替代详情健康判断。
+
+例如，明确标为模拟数据的单日查询已有该日行情，但所需前置历史缺失，返回的关键字段为：
+
+```json
+{
+  "health": {
+    "status": "pending",
+    "missing_dates": [],
+    "reasons": ["indicator_input_gap"],
+    "indicator_status": "verified"
+  },
+  "observations": []
+}
+```
+
+这是字段节选：`verified`只说明持久均线与本地已有输入的复算一致，`pending`说明这些输入本身未通过完整性核验，因而暂停摘要。现有`data_revision`包含健康证据，判断变化会产生不同内容标识，观察公式和版本不变。
+
+本次验收：`.venv/bin/python scripts/test_postgres.py`在六个全新隔离库中 **490 passed**，含API快照并发、截断及migration既有回归；Node22下`npm test` **56 passed**、`npm run typecheck`及`npm run build-only`通过；`.venv/bin/ruff check backend`、本次四个Python文件的格式检查、`deploy/tests/test_local_compose.py` **1 passed**及`git diff --check`通过。全目录格式检查发现既有`backend/app/models/market_data.py`一处格式问题，本次未改动该文件。构建保留详情chunk大于500KB提示（约618KB）。
+
+初次沙箱内PostgreSQL连接不可用，随后仅为隔离验收放行本机连接并成功完成全套；另一次沙箱内非PostgreSQL套件未结束，已中止，不能计为通过。首次新增上市前区间测试因fixture包含上市前行情而失败，修正为只保留上市后行情后，全套通过。没有重新运行浏览器验收、查询业务数据、采集、migration业务库、更新服务、合并或推送；之前的浏览器/真实运行记录不能作为本次发布证明。
+
 ## 配置和发布候选
 
 原生API显式配置：

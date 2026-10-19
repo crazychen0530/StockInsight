@@ -53,6 +53,8 @@ def inspect_data(
     missing, unexpected, halt_dates, halt_sources = [], [], [], []
     if calendar is not None and "calendar_coverage_missing" not in reasons and target:
         sessions = {day for day in calendar.days if checked_start <= day <= checked_end}
+        if not sessions:
+            reasons.append("no_closed_sessions_in_range")
         records = [row for row in halts.records if row.symbol == symbol] if halts else []
         halted = {
             day
@@ -91,6 +93,25 @@ def inspect_data(
         ordered = sorted(points, key=lambda row: row.trade_date)
         first_index = next(i for i, row in enumerate(ordered) if row.trade_date in selected_dates)
         dependency_start = ordered[max(0, first_index - 59)].trade_date
+        # Observed rows alone cannot establish that the beginning of history is present.
+        # Check up to 59 eligible predecessors even when fewer rows were collected.
+        predecessors = sorted(
+            day
+            for day in calendar.days
+            if day < ordered[first_index].trade_date
+            and (list_date is None or day >= list_date)
+            and not (
+                halts
+                and any(
+                    row.symbol == symbol and row.start <= day <= row.confirmed_through
+                    for row in halts.records
+                )
+            )
+        )
+        if predecessors:
+            dependency_start = min(dependency_start, predecessors[-59:][0])
+        if first_index < 59 and (list_date is None or list_date < calendar.start):
+            reasons.append("indicator_input_coverage_unknown")
         dependency_end = prices[-1].trade_date
         if dependency_start < calendar.start or dependency_end > calendar.end:
             reasons.append("indicator_input_coverage_unknown")
@@ -123,6 +144,8 @@ def inspect_data(
     if shown:
         matches = all(
             row.trade_date in persisted
+            and persisted[row.trade_date].calculation_version
+            == computed[row.trade_date].calculation_version
             and all(
                 getattr(persisted[row.trade_date], key) == getattr(computed[row.trade_date], key)
                 for key in ("ma5", "ma20", "ma60")

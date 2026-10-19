@@ -139,7 +139,8 @@ watch(() => [route.params.symbol, route.query.start, route.query.end], loadStock
                 </select>
                 <template v-if="selectedBar">
                   <p>{{ selectedBar.trade_date }} · 开 {{ selectedBar.open }} / 收 {{ selectedBar.close }} / 高 {{ selectedBar.high }} / 低 {{ selectedBar.low }} 元</p>
-                  <p>MA20 {{ selectedIndicator?.ma20 ?? '—' }} · MA60 {{ selectedIndicator?.ma60 ?? '—' }}</p>
+                  <p v-if="analysis.data.value?.health.indicator_status === 'out_of_sync'">均线待重新计算，当前日期暂不展示均线值。</p>
+                  <p v-else>MA20 {{ selectedIndicator?.ma20 ?? '—' }} · MA60 {{ selectedIndicator?.ma60 ?? '—' }}</p>
                   <button @click="copyDateLink">复制日期链接</button><p role="status">{{ copyMessage }}</p>
                   <RouterLink to="/learn#candles">学习如何读K线 →</RouterLink>
                 </template>

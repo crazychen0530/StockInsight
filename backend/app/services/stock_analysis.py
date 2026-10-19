@@ -52,7 +52,7 @@ class StockAnalysisService:
         canonical = tuple(_symbol(value) for value in symbols)
         if len(canonical) > 100:
             raise ApplicationError("too_many_symbols", "At most 100 symbols", 422)
-        calendar, halts, _ = self.context()
+        calendar, halts, reasons = self.context()
         target = expected_day(calendar, self.clock())
         try:
             with self.session_factory() as session, session.begin():
@@ -71,7 +71,7 @@ class StockAnalysisService:
                         "no_data"
                         if not count
                         else "pending"
-                        if expected is None
+                        if expected is None or reasons
                         else (
                             "stale"
                             if latest < expected

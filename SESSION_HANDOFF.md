@@ -1,5 +1,17 @@
 # StockInsight 会话交接
 
+## 2026-10-19：单股分析概览第一阶段复核（本次最新）
+
+用户要求先健康状态/API/详情卡/搜索覆盖，再接确定性摘要及分层展示，并保护现有修改、服务、数据，部署与推送另行处理。当前分支已包含这些功能及后续研究扩展，因此复用现有链路补齐边界，没有重复实现或删除后续研究面板。
+
+本次改动：均线前置输入从可信日历反查至多59个非停牌交易日并受上市日限制，识别首条采集前缺口；短历史早于日历覆盖则待核验；无符合条件的已收盘会话区间待核验；逐条比较指标版本与数值；停牌登记不可靠时搜索已有行情保持pending；详情选日卡在指标不同步时隐藏均线值，原始折叠明细供核查。规则、API字段节选、限制与验证详见[第一轮说明](docs/ANALYSIS_ROUND_ONE.md)。无Schema、依赖、观察公式版本或分层变化，沿用ADR-030。
+
+验证：`.venv/bin/python scripts/test_postgres.py`创建六个全新隔离库并完成490 passed（14.46秒），未连接业务库；Node22 `npm test` 56 passed、`npm run typecheck`/`npm run build-only`通过；Ruff、四个改动Python文件格式、Compose单测1 passed及diff检查通过。既有backend/app/models/market_data.py全目录格式检查失败，未顺带修改；约618KB详情chunk警告保留。首次沙箱本机DB连接失败后隔离测试获准成功；沙箱内重复非PostgreSQL套件无最终结果，已中止。不重跑浏览器/真实数据验收，不把历史验收当成本次发布。
+
+Git开始和结束均feature/data-repair-round-two，HEAD0a44779；开始已有CHANGELOG/TASKS/SESSION_HANDOFF/LOCAL_SERVER修改和未跟踪扩展评估，均保留。本次只追加前三份记录，未改LOCAL_SERVER或原评估；本次代码/测试/说明作独立本地提交，实际SHA见git log；未合并/push/fetch。原补丁备份/tmp/stockinsight-overview-existing.patch。无业务采集/数据写入、现有容器操作、私有部署配置更新、公网开窗或采购；现有服务实况未重新核验。
+
+下一会话：按AGENTS及本节核对差异，审阅EXT-06/07和ANALYSIS_ROUND_ONE.md新增规则；若要发布，应以本次源码重新准备API/前端配套候选、隔离浏览器/真实只读验收及回滚，取得该轮部署范围后再更新现有API/proxy。本地提交仅纳入本次差异，原文档改动仍未暂存；合并、推送单独处理。无需购买服务器，原数据和运维未决项继续保留，不在本轮扩大处理。
+
 ## 2026-10-19：腾讯数据恢复与真实统计（本轮最新，优先于历史交接）
 
 东方财富宿主和实际scheduler的行情端点均在HTTP响应前断连；F10和腾讯可用，具体上游/链路根因未证实。用户本轮明确允许无法恢复则改用腾讯，已显式切共享策略tencent/revision2；实际scheduler不重启即可读到并成功取10-19行情。

@@ -1,5 +1,12 @@
 # StockInsight 开发任务
 
+## 2026-10-19：单股分析概览第一阶段复核
+
+- DONE EXT-06 复用既有analysis/coverage API、健康卡、搜索标记与确定性摘要/详情分层，补齐首条采集前的均线输入缺口、短历史日历覆盖未知、无会话区间和指标版本核验；资料不可靠时暂停观察，搜索覆盖待核验。
+- DONE EXT-07 指标不同步时选中日期卡隐藏均线值，图表沿用既有隐藏规则，保留折叠原始明细与健康提示。
+- 验收：六个全新隔离PostgreSQL库490 passed；前端56 passed、类型/构建通过；Ruff、改动Python格式、Compose单测1 passed、diff通过。既有market_data.py格式问题和约618KB构建警告保留；沙箱非PostgreSQL重复套件中止，不计通过。本次未重跑浏览器或发布服务。
+- 规则及字段节选见[第一轮说明](docs/ANALYSIS_ROUND_ONE.md)。沿用架构、Schema和口径；原有修改保留，本次作独立本地提交，不合并/push，不部署、不采集或改写业务数据。
+
 ## 2026-10-19：东方财富排查与腾讯恢复（本轮最新）
 
 - DONE SOURCE-03 复测宿主和实际scheduler的东方财富行情端点，HTTP响应前RemoteDisconnected；具体上游/链路根因未证实。按用户授权显式切腾讯/revision2，实际未重启scheduler的Provider已返回10-19行情。

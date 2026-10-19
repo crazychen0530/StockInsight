@@ -210,6 +210,17 @@ it('shows exact observation evidence and shared revision', async () => {
   expect(wrapper.text()).toContain('a'.repeat(64))
   expect(wrapper.text()).toContain('不构成买卖建议')
 })
+it('withholds inconsistent moving averages from the selected date card and chart', async () => {
+  vi.mocked(stocksApi.analysis).mockResolvedValue({ ...analysis,
+    health: { ...analysis.health, status: 'pending', indicator_status: 'out_of_sync', reasons: ['indicators_out_of_sync'] },
+    indicators: { ...analysis.indicators, items: analysis.indicators.items.map(row => ({ ...row, ma20: '999.0000' })) } })
+  const { wrapper } = await open('/stocks/000001.SZ')
+  const card = wrapper.get('[aria-label="选中日期行情"]')
+  expect(card.text()).toContain('均线待重新计算')
+  expect(card.text()).not.toContain('999.0000')
+  expect(wrapper.getComponent({ name: 'DailyPriceChart' }).props('indicators')).toEqual([])
+  expect(wrapper.text()).toContain('暂不生成综合观察')
+})
 it('loads copied date ranges and offers keyboard selection and interval shortcuts', async () => {
   const { wrapper } = await open('/stocks/000001.SZ?start=2026-09-01&end=2026-09-30&date=2026-09-01')
   expect(stocksApi.analysis).toHaveBeenLastCalledWith('000001.SZ', { start_date: '2026-09-01', end_date: '2026-09-30', limit: 1000 }, expect.any(AbortSignal))

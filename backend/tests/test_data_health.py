@@ -191,3 +191,65 @@ def test_nontrading_predecessor_prevents_summary_even_outside_viewport():
 def test_prelisting_predecessors_do_not_enter_verified_summary():
     health, observations = inspect(list_date=DAYS[40], start=DAYS[-2], shown_days=DAYS[-2:])
     assert "indicator_input_conflict" in health.reasons and not observations
+
+
+def test_missing_history_before_first_collected_row_suppresses_summary():
+    health, observations = inspect(
+        points=POINTS[10:35], start=DAYS[34], end=DAYS[34], shown_days=DAYS[34:35]
+    )
+    assert not health.missing_dates  # The selected date itself is present.
+    assert health.status == "pending"
+    assert "indicator_input_gap" in health.reasons and not observations
+
+
+def test_history_before_calendar_cannot_prove_short_window_complete():
+    health, observations = inspect(
+        points=POINTS[:25],
+        list_date=DAYS[0] - timedelta(days=100),
+        start=DAYS[24],
+        end=DAYS[24],
+        shown_days=DAYS[24:25],
+    )
+    assert "indicator_input_coverage_unknown" in health.reasons and not observations
+
+
+def test_new_listing_with_twenty_complete_sessions_can_emit_observation():
+    health, observations = inspect(
+        points=POINTS[10:30],
+        list_date=DAYS[10],
+        start=DAYS[29],
+        end=DAYS[29],
+        shown_days=DAYS[29:30],
+    )
+    assert health.status == "complete" and health.indicator_status == "verified"
+    assert [row.kind for row in observations] == ["close_vs_ma20"]
+
+
+def test_gap_older_than_required_windows_does_not_block_current_summary():
+    health, observations = inspect(points=POINTS[1:], start=DAYS[-1], shown_days=DAYS[-1:])
+    assert health.status == "complete" and observations
+
+
+def test_different_indicator_version_never_passes_by_value_alone():
+    indicators = [
+        replace(row, calculation_version="obsolete-v0") for row in calculate_moving_averages(POINTS)
+    ]
+    health, observations = inspect(indicators=indicators)
+    assert health.indicator_status == "out_of_sync" and not observations
+
+
+@pytest.mark.parametrize("before_listing", [False, True])
+def test_range_without_eligible_sessions_is_not_verified(before_listing):
+    friday = next(day for day in DAYS[20:] if day.weekday() == 4)
+    start = friday if before_listing else friday + timedelta(days=1)
+    end = start if before_listing else start + timedelta(days=1)
+    list_date = end + timedelta(days=3) if before_listing else DAYS[0]
+    health, observations = inspect(
+        start=start,
+        end=end,
+        shown_days=(),
+        list_date=list_date,
+        points=tuple(point for point in POINTS if point.trade_date >= list_date),
+    )
+    assert health.status == "pending" and health.expected_count == 0
+    assert "no_closed_sessions_in_range" in health.reasons and not observations
