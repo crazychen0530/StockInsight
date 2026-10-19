@@ -103,7 +103,7 @@ watch(() => [route.params.symbol, route.query.start, route.query.end], loadStock
           </dl>
           <p v-if="missingBasics.length" class="muted">{{ missingBasics.join('、') }}暂未收录。缺少这些资料不代表股票停牌或退市，也不影响查看已收录的行情。</p>
         </div>
-        <p v-if="stock.data.value.list_date_source" class="muted">上市日期来源：{{ stock.data.value.list_date_source }}；获取时间：{{ shanghaiTime(stock.data.value.list_date_fetched_at ?? null) }}</p>
+        <p v-if="stock.data.value.list_date_source" class="muted listing-provenance">上市日期来源：{{ stock.data.value.list_date_source }}；获取时间：{{ shanghaiTime(stock.data.value.list_date_fetched_at ?? null) }}</p>
         <AnalysisHealth v-if="analysis.data.value" :analysis="analysis.data.value" />
         <div class="panel">
           <h2>历史日线</h2>
@@ -189,3 +189,7 @@ watch(() => [route.params.symbol, route.query.start, route.query.end], loadStock
     </RequestState>
   </section>
 </template>
+
+<style scoped>
+.listing-provenance { overflow-wrap: anywhere; }
+</style>

@@ -21,7 +21,9 @@ const fingerprint = await new Promise((resolve, reject) => {
   request.setTimeout(15000, () => request.destroy(new Error('TLS preflight timeout')))
   request.on('error', reject)
 })
-const browser = await chromium.launch({ headless: true, args: [`--ignore-certificate-errors-spki-list=${fingerprint}`] })
+const browser = await chromium.launch({ headless: true,
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
+  args: [`--ignore-certificate-errors-spki-list=${fingerprint}`] })
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, hasTouch: true,
     httpCredentials: { username: 'preview', password }, ignoreHTTPSErrors: false })
@@ -70,6 +72,56 @@ try {
   await page.goto(`${origin}/source-settings`)
   await page.getByText('当前为受邀只读环境，采集策略由运维人员维护。').waitFor()
   assert.equal(await page.locator('input[type=password],form').count(), 0)
+  if (args['--research-symbol']) {
+    const symbol = args['--research-symbol']
+    assert(/^\d{6}\.(SH|SZ)$/.test(symbol))
+    await page.goto(`${origin}/stocks/${symbol}?start=2026-01-01&end=2026-10-19`)
+    const panel = page.locator('.research-panel')
+    await panel.getByText('复权价格变化（比例）', { exact: true }).waitFor()
+    const result = await page.evaluate(async symbol => {
+      const response = await fetch(`/api/v1/stocks/${symbol}/research?start_date=2026-01-01&end_date=2026-10-19`)
+      if (!response.ok) throw new Error('Real research read failed')
+      return response.json()
+    }, symbol)
+    assert.equal(result.status, 'complete')
+    assert.equal(result.snapshot.source, 'tencent')
+    for (const value of [result.statistics.price_change, result.statistics.max_drawdown,
+      result.statistics.annualized_volatility]) await panel.getByText(value, { exact: true }).waitFor()
+    await panel.getByText('快照、公式与核验依据', { exact: true }).click()
+    await panel.getByText(`版本：${result.snapshot.id}`, { exact: true }).waitFor()
+    await panel.getByText('来源：tencent / stock_zh_a_hist_tx', { exact: false }).waitFor()
+    await panel.getByLabel('快照版本（留空查看最新）').fill(result.snapshot.id)
+    const versionResponse = page.waitForResponse(response =>
+      response.url().includes(`/stocks/${symbol}/research?`) && response.url().includes('version='))
+    await panel.getByRole('button', { name: '查询研究快照' }).click()
+    assert.equal((await (await versionResponse).json()).snapshot.id, result.snapshot.id)
+    await panel.getByText('复权价格变化（比例）', { exact: true }).waitFor()
+    await panel.getByText('快照、公式与核验依据', { exact: true }).click()
+    await panel.getByText(`版本：${result.snapshot.id}`, { exact: true }).waitFor()
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await panel.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: `${args['--output']}/research-desktop.png`, fullPage: true })
+    await page.setViewportSize({ width: 390, height: 844 })
+    try {
+      await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth,
+        null, { timeout: 5000 })
+    } catch (error) {
+      fs.writeFileSync(`${args['--output']}/research-overflow.json`, JSON.stringify(
+        await page.evaluate(() => ({ width: innerWidth, scrollWidth: document.documentElement.scrollWidth,
+          elements: [...document.querySelectorAll('body *')].map(element => ({
+            tag: element.tagName, className: element.getAttribute('class'),
+            right: element.getBoundingClientRect().right,
+          })).filter(element => element.right > innerWidth + 1).slice(0, 30) })), null, 2))
+      await page.screenshot({ path: `${args['--output']}/research-overflow.png`, fullPage: true })
+      throw error
+    }
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+    await page.screenshot({ path: `${args['--output']}/research-mobile.png`, fullPage: true })
+    fs.writeFileSync(`${args['--output']}/browser-research.json`, JSON.stringify({
+      status: 'passed', symbol, version: result.snapshot.id, source: result.snapshot.source,
+      desktop: true, mobile_390: true, statistics_match_api: true, version_query: true,
+    }, null, 2))
+  }
   await page.goto(`${origin}/learn#candles`)
   await page.locator('#candles').waitFor()
   assert.deepEqual(errors, [])

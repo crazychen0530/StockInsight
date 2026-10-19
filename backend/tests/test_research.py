@@ -8,7 +8,7 @@ from unittest.mock import Mock
 import pytest
 
 from app.analysis.research import statistics, validate_points
-from app.collectors.errors import ProviderContractError
+from app.collectors.errors import ProviderContractError, ProviderError
 from app.collectors.research import ResearchProvider
 
 
@@ -96,9 +96,7 @@ def test_listing_identity_and_future_date_checked():
     provider = ResearchProvider(transport=transport)
 
     def payload(code, listed):
-        return json.dumps(
-            {"columns": ["SECURITY_CODE", "LISTING_DATE"], "data": [[code, listed]]}
-        )
+        return json.dumps({"columns": ["SECURITY_CODE", "LISTING_DATE"], "data": [[code, listed]]})
 
     transport.call.return_value = payload("000001", "1991-04-03 00:00:00")
     assert provider.listing("000001.SZ")[0] == date(1991, 4, 3)
@@ -110,3 +108,49 @@ def test_listing_identity_and_future_date_checked():
         transport.call.return_value = payload(code, day)
         with pytest.raises(ProviderContractError):
             provider.listing("000001.SZ")
+
+
+def test_tencent_full_history_has_explicit_source_and_a_distinct_hash():
+    transport = Mock()
+    transport.call.return_value = json.dumps(
+        {"columns": ["date", "close"], "data": [["2026-01-01", "10"], ["2026-01-02", "11"]]}
+    )
+    provider = ResearchProvider(source="tencent", transport=transport)
+    rows, _, digest = provider.closes("000001.SZ", date(2026, 1, 1), date(2026, 1, 2))
+    assert rows == points([10, 11])
+    interface, parameters, _ = transport.call.call_args.args
+    assert interface == provider.source_interface == "stock_zh_a_hist_tx"
+    assert parameters["symbol"] == "sz000001" and parameters["adjust"] == "qfq"
+    assert "period" not in parameters
+    transport.call.return_value = json.dumps(
+        {
+            "columns": ["日期", "股票代码", "收盘"],
+            "data": [["2026-01-01", "000001", "10"], ["2026-01-02", "000001", "11"]],
+        }
+    )
+    eastmoney = ResearchProvider(transport=transport)
+    assert eastmoney.closes("000001.SZ", date(2026, 1, 1), date(2026, 1, 2))[2] != digest
+
+
+@pytest.mark.parametrize("bad", ["0", "-1", "NaN", "Infinity"])
+def test_tencent_invalid_history_rejected_without_fallback_or_truncation(bad):
+    transport = Mock()
+    transport.call.return_value = json.dumps(
+        {"columns": ["date", "close"], "data": [["2026-01-01", bad], ["2026-01-02", "11"]]}
+    )
+    provider = ResearchProvider(source="tencent", transport=transport)
+    with pytest.raises(ProviderError) as error:
+        provider.closes("000001.SZ", date(2026, 1, 1), date(2026, 1, 2))
+    assert error.value.code == (
+        "research_non_positive_history" if bad in {"0", "-1"} else "provider_contract_error"
+    )
+    assert transport.call.call_count == 1
+
+
+def test_tencent_truncated_or_duplicate_history_rejected():
+    transport = Mock()
+    provider = ResearchProvider(source="tencent", transport=transport)
+    for data in [[["2026-01-02", "11"]], [["2026-01-01", "10"], ["2026-01-01", "11"]]]:
+        transport.call.return_value = json.dumps({"columns": ["date", "close"], "data": data})
+        with pytest.raises(ProviderContractError):
+            provider.closes("000001.SZ", date(2026, 1, 1), date(2026, 1, 2))

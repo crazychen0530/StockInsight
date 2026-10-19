@@ -1,4 +1,4 @@
-"""Explicit Eastmoney listing and qfq close adapters; bounded SDK isolation."""
+"""Explicit listing and source-labelled qfq adapters; bounded SDK isolation."""
 
 import hashlib
 import json
@@ -8,12 +8,16 @@ from decimal import Context, Decimal, localcontext
 from app.analysis.research import validate_points
 from app.collectors.akshare import _number, _rows
 from app.collectors.akshare_transport import SubprocessAkShareTransport
-from app.collectors.errors import ProviderContractError
+from app.collectors.errors import ProviderContractError, ProviderError
 from app.collectors.validator import normalize_symbol
 
 
 class ResearchProvider:
-    def __init__(self, *, transport=None, timeout=30):
+    def __init__(self, *, transport=None, timeout=30, source="eastmoney"):
+        if source not in {"eastmoney", "tencent"}:
+            raise ValueError("Unsupported research source")
+        self.source = source
+        self.source_interface = "stock_zh_a_hist_tx" if source == "tencent" else "stock_zh_a_hist"
         self.transport = transport or SubprocessAkShareTransport()
         self.timeout = timeout
 
@@ -42,25 +46,39 @@ class ResearchProvider:
         symbol = normalize_symbol(symbol)
         if start > end:
             raise ProviderContractError()
+        tencent = self.source == "tencent"
+        parameters = {
+            "symbol": symbol[-2:].lower() + symbol[:6] if tencent else symbol[:6],
+            "start_date": start.strftime("%Y%m%d"),
+            "end_date": end.strftime("%Y%m%d"),
+            "adjust": "qfq",
+            "timeout": self.timeout,
+        }
+        if not tencent:
+            parameters["period"] = "daily"
         rows = _rows(
             self.transport.call(
-                "stock_zh_a_hist",
-                {
-                    "symbol": symbol[:6],
-                    "period": "daily",
-                    "start_date": start.strftime("%Y%m%d"),
-                    "end_date": end.strftime("%Y%m%d"),
-                    "adjust": "qfq",
-                    "timeout": self.timeout,
-                },
+                self.source_interface,
+                parameters,
                 self.timeout,
             ),
-            {"日期", "股票代码", "收盘"},
+            {"date", "close"} if tencent else {"日期", "股票代码", "收盘"},
         )
         try:
-            points = [(date.fromisoformat(r["日期"]), _number(r["收盘"])) for r in rows]
+            points = [
+                (
+                    date.fromisoformat(r["date" if tencent else "日期"]),
+                    _number(r["close" if tencent else "收盘"]),
+                )
+                for r in rows
+            ]
+            if any(price.is_finite() and price <= 0 for _, price in points):
+                raise ProviderError(
+                    "research_non_positive_history",
+                    "Full adjusted history contains non-positive closes; review required",
+                )
             validate_points(points)
-            if any(r["股票代码"] != symbol[:6] for r in rows) or any(
+            if (not tencent and any(r["股票代码"] != symbol[:6] for r in rows)) or any(
                 not start <= d <= end for d, _ in points
             ):
                 raise ValueError()
@@ -74,8 +92,8 @@ class ResearchProvider:
                 {
                     "symbol": symbol,
                     "adjustment": "qfq",
-                    "source": "eastmoney",
-                    "interface": "stock_zh_a_hist",
+                    "source": self.source,
+                    "interface": self.source_interface,
                     "start": str(start),
                     "end": str(end),
                     "closes": [(str(d), str(p.quantize(Decimal("0.00000001")))) for d, p in points],

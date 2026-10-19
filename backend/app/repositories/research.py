@@ -29,13 +29,29 @@ class ResearchRepository:
             )
         )
 
-    def append(self, *, symbol, points, content_hash, fetched_at, start, end):
+    def append(
+        self,
+        *,
+        symbol,
+        points,
+        content_hash,
+        fetched_at,
+        start,
+        end,
+        source="eastmoney",
+        source_interface="stock_zh_a_hist",
+    ):
+        if (source, source_interface) not in {
+            ("eastmoney", "stock_zh_a_hist"),
+            ("tencent", "stock_zh_a_hist_tx"),
+        }:
+            raise ValueError("Research source/interface mismatch")
         version = str(uuid4())
         statement = insert(ResearchSnapshot).values(
             id=version,
             symbol=symbol,
-            source="eastmoney",
-            source_interface="stock_zh_a_hist",
+            source=source,
+            source_interface=source_interface,
             adjustment="qfq",
             fetched_at=fetched_at,
             requested_start=start,

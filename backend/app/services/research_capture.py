@@ -65,10 +65,14 @@ class ResearchCaptureService(StockAnalysisService):
                 fetched_at=fetched,
                 start=stock.list_date,
                 end=target,
+                source=self.provider.source,
+                source_interface=self.provider.source_interface,
             )
         return {
             "symbol": symbol,
             "version": version,
             "created": created,
             "point_count": len(points),
+            "source": self.provider.source,
+            "source_interface": self.provider.source_interface,
         }

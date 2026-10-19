@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.collectors.errors import ProviderError
+from app.collectors.research import ResearchProvider
 from app.core.config import ConfigurationError, load_settings
 from app.core.database import create_configured_database_engine, create_session_factory
 from app.core.errors import ApplicationError
@@ -18,6 +19,7 @@ from app.services.stock_queries import _symbol
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=("listing", "snapshot"))
+    parser.add_argument("--source", choices=("eastmoney", "tencent"), default="eastmoney")
     scope = parser.add_mutually_exclusive_group(required=True)
     scope.add_argument("--symbol", action="append")
     scope.add_argument(
@@ -43,6 +45,9 @@ def main(argv=None):
             )
         service = ResearchCaptureService(
             sessions,
+            provider=ResearchProvider(
+                source=args.source, timeout=180 if args.source == "tencent" else 30
+            ),
             calendar_path=settings.analysis_calendar_path,
             halts_path=settings.analysis_halts_path,
         )

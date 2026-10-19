@@ -220,6 +220,31 @@ def test_initial_migration_upgrade_constraints_and_downgrade(
             end=sample[-1][0],
         )
         assert next_version != version and created
+        tencent_version, created = ResearchRepository(session).append(
+            symbol="600519.SH",
+            points=sample,
+            content_hash="d" * 64,
+            fetched_at=now,
+            start=sample[0][0],
+            end=sample[-1][0],
+            source="tencent",
+            source_interface="stock_zh_a_hist_tx",
+        )
+        assert created and tencent_version not in {version, next_version}
+        snapshot = session.get(ResearchSnapshot, tencent_version)
+        assert (snapshot.source, snapshot.source_interface) == ("tencent", "stock_zh_a_hist_tx")
+        assert ResearchRepository(session).points(version) == sample
+        with pytest.raises(ValueError):
+            ResearchRepository(session).append(
+                symbol="600519.SH",
+                points=sample,
+                content_hash="e" * 64,
+                fetched_at=now,
+                start=sample[0][0],
+                end=sample[-1][0],
+                source="eastmoney",
+                source_interface="stock_zh_a_hist_tx",
+            )
     for statement in [
         sa.update(ResearchClose).where(ResearchClose.snapshot_id == version).values(close=99),
         sa.delete(ResearchSnapshot).where(ResearchSnapshot.id == version),

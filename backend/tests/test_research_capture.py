@@ -24,6 +24,8 @@ def capture(monkeypatch):
     monkeypatch.setattr("app.services.research_capture.StockRepository", lambda _: stock_repository)
     monkeypatch.setattr("app.services.research_capture.ResearchRepository", lambda _: repository)
     provider = Mock()
+    provider.source = "tencent"
+    provider.source_interface = "stock_zh_a_hist_tx"
     points = [(date(2026, 1, d), Decimal(10)) for d in (5, 6, 7)]
     provider.closes.return_value = points, datetime(2026, 1, 8, tzinfo=UTC), "a" * 64
     service = ResearchCaptureService(
@@ -43,6 +45,8 @@ def test_capture_whole_listing_history_and_publish_one_snapshot(capture):
     assert result["version"] == "fixture-version"
     assert repository.append.call_count == 1
     assert repository.append.call_args.kwargs["end"] == date(2026, 1, 7)
+    assert repository.append.call_args.kwargs["source"] == "tencent"
+    assert repository.append.call_args.kwargs["source_interface"] == "stock_zh_a_hist_tx"
 
 
 @pytest.mark.parametrize("kind", ["trailing", "internal", "halt_conflict", "listing", "calendar"])
