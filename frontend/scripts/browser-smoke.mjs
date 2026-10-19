@@ -33,6 +33,24 @@ try {
     else if (url.pathname.endsWith('/prices')) data = { symbol: stock.symbol, items: mode === 'empty' ? [] : items,
       start_date: url.searchParams.get('start_date'), end_date: url.searchParams.get('end_date'), limit: 1000,
       has_more: mode === 'truncated', adjustment: 'none', price_unit: 'CNY', amount_unit: 'CNY', volume_unit: 'share' }
+    else if (url.pathname.endsWith('/analysis')) {
+      const common = { symbol: stock.symbol, start_date: url.searchParams.get('start_date'),
+        end_date: url.searchParams.get('end_date'), limit: 1000, has_more: mode === 'truncated',
+        adjustment: 'none', price_unit: 'CNY', volume_unit: 'share', amount_unit: 'CNY' }
+      const rows = mode === 'empty' ? [] : items
+      data = { symbol: stock.symbol, as_of: '2026-09-30T10:00:00Z', data_revision: 'a'.repeat(64),
+        calculation_version: 'sma-close-v1', observation_version: 'ma-observation-v1', observations: [],
+        health: { status: 'pending', latest_trade_date: '2026-09-20', expected_trade_date: null,
+          checked_start: common.start_date, checked_end: common.end_date, expected_count: null, observed_count: rows.length,
+          missing_dates: [], unexpected_dates: [], halt_dates: [], halt_sources: [], calendar_source: null,
+          reasons: ['listing_date_unknown'], source_changes: [], indicator_status: 'insufficient_history' },
+        prices: { ...common, items: rows },
+        indicators: { ...common, calculation_version: 'sma-close-v1', source_scope: 'current_day_input',
+          items: rows.map((bar, index) => ({ symbol: bar.symbol, trade_date: bar.trade_date,
+            calculation_version: 'sma-close-v1', ma5: index >= 4 ? '10.1234' : null, ma20: index >= 19 ? '10.5000' : null,
+            ma60: null, computed_at: bar.fetched_at, source: bar.source, fetched_at: bar.fetched_at, adjustment: 'none' })) } }
+    }
+    else if (url.pathname.endsWith('/coverage')) data = { covered_stocks: 1, expected_trade_date: null, calendar_source: null, items: [] }
     else if (url.pathname.endsWith(stock.symbol)) data = stock
     else data = { items: mode === 'empty' ? [] : [stock], total: mode === 'empty' ? 0 : 1, page: 1, page_size: 20 }
     if (mode === 'error') await route.fulfill({ status: 503, json: { code: 'stock_query_unavailable', message: 'unsafe internal text', request_id: 'browser-test-id' } })
@@ -46,6 +64,7 @@ try {
   await page.waitForURL('**/stocks/000001.SZ')
   await page.locator('.chart-canvas svg').waitFor()
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), stock.name)
+  await page.getByText('行情明细（每页50条）', { exact: true }).click()
   assert((await page.locator('tbody').last().textContent()).includes('12345678901234567890.12'))
   assert((await page.locator('main').textContent()).includes('18:00:00'))
   await page.getByText('均线：看一段时间的平均价格', { exact: true }).waitFor()

@@ -1,5 +1,5 @@
 import { ApiError, get } from './client'
-import type { DailyPrice, PriceList, PriceQuery, Stock, StockList, Indicator, IndicatorList, DataStatus } from './types'
+import type { DailyPrice, PriceList, PriceQuery, Stock, StockList, Indicator, IndicatorList, DataStatus, StockAnalysis, Coverage } from './types'
 import { isDate } from '@/utils/display'
 
 function assert(condition: unknown): asserts condition {
@@ -83,7 +83,51 @@ function parseStatus(value: unknown): DataStatus {
   return value as unknown as DataStatus
 }
 
+function parseAnalysis(value: unknown): StockAnalysis {
+  assert(record(value) && text(value.symbol) && timestamp(value.as_of)
+    && text(value.data_revision) && /^[a-f0-9]{64}$/.test(value.data_revision)
+    && value.calculation_version === 'sma-close-v1' && value.observation_version === 'ma-observation-v1'
+    && record(value.health) && Array.isArray(value.observations))
+  const health = value.health
+  assert(['no_data', 'pending', 'incomplete', 'complete'].includes(String(health.status))
+    && (health.latest_trade_date === null || date(health.latest_trade_date))
+    && (health.expected_trade_date === null || date(health.expected_trade_date))
+    && date(health.checked_start) && date(health.checked_end)
+    && (health.expected_count === null || integer(health.expected_count)) && integer(health.observed_count)
+    && nullableText(health.calendar_source)
+    && ['missing_dates', 'unexpected_dates', 'halt_dates', 'source_changes'].every(key => Array.isArray(health[key]) && (health[key] as unknown[]).every(date))
+    && ['reasons', 'halt_sources'].every(key => Array.isArray(health[key]) && (health[key] as unknown[]).every(text))
+    && ['verified', 'insufficient_history', 'out_of_sync', 'unavailable'].includes(String(health.indicator_status)))
+  const prices = parsePrices(value.prices)
+  const indicators = parseIndicators(value.indicators)
+  assert(prices.symbol === value.symbol && indicators.symbol === value.symbol
+    && prices.start_date === indicators.start_date && prices.end_date === indicators.end_date)
+  value.observations.forEach(row => {
+    assert(record(row) && ['close_vs_ma20', 'ma20_change'].includes(String(row.kind))
+      && date(row.trade_date) && (row.previous_date === null || date(row.previous_date))
+      && decimal(row.close) && decimal(row.ma20)
+      && (row.previous_ma20 === null || decimal(row.previous_ma20))
+      && text(row.value) && /^-?\d+(\.\d+)?$/.test(row.value)
+      && text(row.formula) && text(row.text)
+      && health.status === 'complete' && health.indicator_status === 'verified'
+      && prices.items.some(bar => bar.trade_date === row.trade_date))
+  })
+  return { ...value, prices, indicators } as unknown as StockAnalysis
+}
+function parseCoverage(value: unknown): Coverage {
+  assert(record(value) && integer(value.covered_stocks) && Array.isArray(value.items) && value.items.length <= 100
+    && (value.expected_trade_date === null || date(value.expected_trade_date)) && nullableText(value.calendar_source))
+  value.items.forEach(row => assert(record(row) && text(row.symbol) && integer(row.price_count)
+    && (row.latest_trade_date === null || date(row.latest_trade_date))
+    && ['no_data', 'pending', 'stale', 'available'].includes(String(row.status))))
+  return value as unknown as Coverage
+}
+
 export const stocksApi = {
+  analysis: (symbol: string, query: PriceQuery, signal?: AbortSignal) =>
+    get(`/stocks/${encodeURIComponent(symbol)}/analysis`, query, signal, parseAnalysis),
+  coverage: (symbols: string[] = [], signal?: AbortSignal) =>
+    get('/stocks/coverage', { symbols: symbols.join(',') }, signal, parseCoverage),
   indicators: (symbol: string, query: PriceQuery, signal?: AbortSignal) =>
     get(`/stocks/${encodeURIComponent(symbol)}/indicators`, query, signal, parseIndicators),
   status: (signal?: AbortSignal) => get('/system/data-status', { limit: 20 }, signal, parseStatus),

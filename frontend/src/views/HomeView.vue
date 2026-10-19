@@ -2,12 +2,14 @@
 const readOnly = import.meta.env.VITE_READ_ONLY_DEPLOYMENT === 'true'
 import { onMounted } from 'vue'
 import { stocksApi } from '@/api/stocks'
-import type { StockList } from '@/api/types'
+import type { StockList, Coverage } from '@/api/types'
 import RequestState from '@/components/RequestState.vue'
 import { useRequest } from '@/composables/useRequest'
 const { data, error, loading, run } = useRequest<StockList>()
 const load = () => run(signal => stocksApi.list('', 1, signal))
-onMounted(load)
+const coverage = useRequest<Coverage>()
+const loadCoverage = () => coverage.run(signal => stocksApi.coverage([], signal))
+onMounted(() => { void load(); void loadCoverage() })
 </script>
 
 <template>
@@ -36,6 +38,9 @@ onMounted(load)
           <p class="metric">{{ data.total }} <small>只股票</small></p>
           <p>这是可搜索的股票数量，不代表行情覆盖数量。已有行情的股票见下方入口。</p>
         </template>
+      </RequestState>
+      <RequestState :loading="coverage.loading.value" :error="coverage.error.value" @retry="loadCoverage">
+        <p v-if="coverage.data.value">实际有日线行情 {{ coverage.data.value.covered_stocks }} 只；最近已收盘交易日：{{ coverage.data.value.expected_trade_date ?? '待核验日历' }}。数量来自行情记录统计，不代表区间完整。</p>
       </RequestState>
       <RouterLink class="button-link" to="/stocks">搜索股票 →</RouterLink>
     </div>

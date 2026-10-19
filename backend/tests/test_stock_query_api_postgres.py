@@ -216,3 +216,96 @@ async def test_price_existence_and_rows_share_snapshot(api, query_engine):
         sa.event.remove(engine, "after_cursor_execute", insert_after_exists)
     second = await client.get("/api/v1/stocks/000002.SZ/prices", params=PARAMS)
     assert len(second.json()["items"]) == 1
+
+
+async def test_analysis_snapshot_coverage_and_no_provider_calls(api, query_engine):
+    client, application = api
+    response = await client.get("/api/v1/stocks/000001.SZ/analysis", params=PARAMS)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["health"]["status"] == "pending"
+    assert body["health"]["indicator_status"] == "out_of_sync"
+    assert body["health"]["latest_trade_date"] == "2026-09-30"
+    assert len(body["prices"]["items"]) == 3
+    assert body["observations"] == []
+    assert len(body["data_revision"]) == 64
+    again = (await client.get("/api/v1/stocks/000001.SZ/analysis", params=PARAMS)).json()
+    assert again["data_revision"] == body["data_revision"]
+    with application.state.query_database.session() as session, session.begin():
+        assert session.scalar(sa.text("SHOW transaction_read_only")) == "on"
+    with query_engine.begin() as connection:
+        connection.execute(
+            sa.update(DailyPrice)
+            .where(DailyPrice.symbol == "000001.SZ", DailyPrice.trade_date == date(2026, 9, 28))
+            .values(close=Decimal("10.0000"))
+        )
+    changed = (await client.get("/api/v1/stocks/000001.SZ/analysis", params=PARAMS)).json()
+    assert changed["data_revision"] != body["data_revision"]
+    coverage = (
+        await client.get(
+            "/api/v1/stocks/coverage", params={"symbols": "000001.SZ,000002.SZ,600519.SH"}
+        )
+    ).json()
+    assert coverage["covered_stocks"] == 2
+    assert [row["price_count"] for row in coverage["items"]] == [3, 0, 1]
+    assert coverage["items"][1]["status"] == "no_data"
+    assert (await client.get("/api/v1/stocks/INVALID/analysis", params=PARAMS)).status_code == 422
+    assert (await client.get("/api/v1/stocks/000003.SZ/analysis", params=PARAMS)).status_code == 404
+    assert (
+        await client.get(
+            "/api/v1/stocks/000001.SZ/analysis", params={**PARAMS, "start_date": "2026-10-01"}
+        )
+    ).status_code == 422
+
+
+async def test_analysis_keeps_one_snapshot_across_concurrent_price_update(
+    api, query_engine, monkeypatch
+):
+    from app.repositories.indicators import IndicatorRepository
+
+    client, _ = api
+    original = IndicatorRepository.closes
+    updated = False
+
+    def concurrent_write(self, symbol):
+        nonlocal updated
+        points = original(self, symbol)
+        if not updated:
+            updated = True
+            with query_engine.begin() as connection:
+                connection.execute(
+                    sa.update(DailyPrice)
+                    .where(DailyPrice.symbol == symbol, DailyPrice.trade_date == date(2026, 9, 28))
+                    .values(close=Decimal("10.0000"))
+                )
+        return points
+
+    monkeypatch.setattr(IndicatorRepository, "closes", concurrent_write)
+    first = (await client.get("/api/v1/stocks/000001.SZ/analysis", params=PARAMS)).json()
+    assert first["prices"]["items"][0]["close"] == "11.4321"
+    second = (await client.get("/api/v1/stocks/000001.SZ/analysis", params=PARAMS)).json()
+    assert second["prices"]["items"][0]["close"] == "10.0000"
+    assert first["data_revision"] != second["data_revision"]
+
+
+async def test_analysis_reports_real_database_truncation(api, query_engine):
+    from datetime import timedelta
+
+    client, _ = api
+    start = date(2020, 1, 1)
+    rows = [quote(day=start + timedelta(days=i)) for i in range(1001)]
+    with query_engine.begin() as connection:
+        connection.execute(sa.insert(DailyPrice), rows)
+    response = await client.get(
+        "/api/v1/stocks/000001.SZ/analysis",
+        params={
+            "start_date": "2020-01-01",
+            "end_date": "2025-12-31",
+            "limit": 1000,
+        },
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["prices"]["items"]) == 1000 and body["prices"]["has_more"]
+    assert "range_truncated" in body["health"]["reasons"]
+    assert body["observations"] == []

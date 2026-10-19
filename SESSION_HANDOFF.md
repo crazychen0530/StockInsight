@@ -1,5 +1,20 @@
 # StockInsight 会话交接
 
+## 2026-10-19：第一轮功能扩展交付（最新）
+
+用户明确要求按扩展评估执行第一轮；完成数据体检、确定性均线观察、详情分层和搜索/首页行情覆盖。范围、接口、状态和发布说明见[第一轮说明](docs/ANALYSIS_ROUND_ONE.md)，ADR-030。沿用Router→Service→Repository及后端纯计算层；无新Schema、依赖、复权/风险指标/AI/账户变化。
+
+- 单个analysis接口在PostgreSQL只读REPEATABLE READ中读取全历史收盘价、区间行情和当前版本指标，复算校验并生成内容revision；并发写入测试证明首次仍读旧快照、后续请求才见新值。coverage按行情表聚合，不读取任务成功数。
+- 缺日历、覆盖外、上市日期缺失、停牌登记损坏、未解释缺口、均线前置历史问题、不同步或截断均降级；MA20不足暂停观察、零分母不生成百分比。既有真实基础资料可能仍缺上市日期，本轮没有猜测或写入。
+- 页面提供数据状态/观察/图表/解释/明细，1/3/6/12月快捷区间、键盘/触摸选日、复制带区间与日期的链接、新手进阶模式、每页50条折叠明细。首页与搜索显示实际行情覆盖。
+- 最终后端：`.venv/bin/python scripts/test_postgres.py` **439 passed in 14.02s**（六个新测试库，含migration及1001条截断）；`.venv/bin/ruff check backend`及format检查通过。此前新增路由契约、直接检查基础engine而非查询session造成3项失败已修正，未掩盖失败。
+- 前端：Node22 `npm test` **52 passed**，`npm run typecheck`、`npm run build-only`通过；详情chunk约613KB/gzip211KB，既有500KB警告保留。`.venv/bin/python -m pytest deploy/tests/test_local_compose.py -q` **1 passed**；生产候选overlay用安全示例env解析通过，diff检查通过。
+- `frontend/scripts/browser-analysis.mjs`使用明确模拟响应，隔离Vite127.0.0.1:15173验证桌面/390px、SVG与触摸更新日期卡、复制URL刷新/键盘、快捷区间、分页/折叠、截断/空/失败/重试/慢请求取消，无脚本错误和横向溢出。截图`/tmp/stockinsight-round1-desktop.png`、`/tmp/stockinsight-round1-mobile.png`。浏览器及缺失库/字体仅下载解压到/tmp；首次sandbox网络、缺libnspr4及Chromium受限失败保留，未系统安装或关闭TLS。隔离Vite验收后关闭。
+- 开发Compose已加入API只读日历/停牌挂载；生产`deploy/compose.analysis.yaml`仅候选，未应用。没有读取/写入业务数据、采集、重建既有服务、开公网或远程push。真实环境验收及零基础用户访谈尚未开展。
+- Git从feature/dev-scheduler-recovery、HEAD7b55e06创建feature/analysis-round-one；本轮仅范围明确的本地提交，不合并main或push。原CHANGELOG/TASKS/SESSION_HANDOFF/LOCAL_SERVER未提交内容及原评估文档均保留。远端未fetch或实时核验；origin配置仍为GitHub私有SSH地址。无需购买服务器。
+
+下一会话可直接执行：阅读AGENTS、最新规划/任务/交接/ADR及docs/ANALYSIS_ROUND_ONE.md，检查feature/analysis-round-one提交与原未提交文档；准备API和前端同时发布的具体镜像、日历/停牌只读挂载、真实数据与回滚验收。当前仅完成源码和隔离验收，按后续明确授权决定既有服务发布、合并main与push；不扩大到第二阶段研究指标，不覆盖原手工改动。
+
 更新时间：2026-10-13，Asia/Shanghai。当前工作目录 `/home/crazychen/myprojects/StockInsight`。
 
 > 最新public修复（2026-10-14，优先于历史状态）：用户反馈根目录public失败。证据public-20261014-200710-f2d6e9ab显示原HTTPS11项通过、Tunnel registered=true，但公网首页curl6（DNS解析失败），进程按失败清理；后续宿主解析成功且旧URL530，未确定具体DNS根因。business_tunnel增加约120秒限时启动等待，只对DNS/连接/超时及暂未就绪状态重试，证书错误和非预期状态仍失败；所有19项门禁保留。终端增加安全错误说明及证据路径。36项deploy/tests、Ruff、bash语法/diff检查通过。实际60秒public演练证据public-20261014-201241-3fd4ab5b，11项本地与19项公网通过，随后自动退出清理；不声称手机或8小时稳定性已验收。没有Schema/migration、核心架构或生产配置变更，无需采购。当前feature/dev-scheduler-recovery，HEAD181096a；本轮修复未提交/合并/push，原Windows CA相关三文件未提交改动已保留。下一次可复制：按AGENTS读取当前交接，执行./stockinsight.sh public并确认终端打印公网地址及手机访问；若失败，读取其提示的state/gates并按stage/curl退出码诊断，保护原服务与数据，不关闭TLS。仅按用户后续授权决定合并和推送。

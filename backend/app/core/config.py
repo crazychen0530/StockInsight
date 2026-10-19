@@ -24,6 +24,8 @@ class Settings(BaseModel):
     market_data_daily_interface: Literal["stock_zh_a_hist", "stock_zh_a_hist_tx"] = (
         "stock_zh_a_hist"
     )
+    analysis_calendar_path: str | None = None
+    analysis_halts_path: str | None = None
     source_policy_directory: str | None = None
     local_admin_token: SecretStr | None = None
     database_url: SecretStr | None = None
@@ -131,6 +133,8 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         "APP_TIMEZONE": "app_timezone",
         "MARKET_DATA_TIMEOUT_SECONDS": "market_data_timeout_seconds",
         "MARKET_DATA_DAILY_INTERFACE": "market_data_daily_interface",
+        "ANALYSIS_CALENDAR_PATH": "analysis_calendar_path",
+        "ANALYSIS_HALTS_PATH": "analysis_halts_path",
         "SOURCE_POLICY_DIRECTORY": "source_policy_directory",
         "LOCAL_ADMIN_TOKEN": "local_admin_token",
         "DATABASE_URL": "database_url",

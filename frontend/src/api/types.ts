@@ -94,3 +94,49 @@ export interface SyncJob {
   finished_at: string | null
 }
 export interface DataStatus { items: SyncJob[]; limit: number; coverage_verified: false }
+
+export interface DataHealth {
+  status: 'no_data' | 'pending' | 'incomplete' | 'complete'
+  latest_trade_date: string | null
+  expected_trade_date: string | null
+  checked_start: string
+  checked_end: string
+  expected_count: number | null
+  observed_count: number
+  missing_dates: string[]
+  unexpected_dates: string[]
+  halt_dates: string[]
+  halt_sources: string[]
+  calendar_source: string | null
+  reasons: string[]
+  source_changes: string[]
+  indicator_status: 'verified' | 'insufficient_history' | 'out_of_sync' | 'unavailable'
+}
+export interface Observation {
+  kind: 'close_vs_ma20' | 'ma20_change'
+  trade_date: string
+  previous_date: string | null
+  close: string
+  ma20: string
+  previous_ma20: string | null
+  value: string
+  formula: string
+  text: string
+}
+export interface StockAnalysis {
+  symbol: string
+  as_of: string
+  data_revision: string
+  calculation_version: string
+  observation_version: string
+  health: DataHealth
+  observations: Observation[]
+  prices: PriceList
+  indicators: IndicatorList
+}
+export interface Coverage {
+  covered_stocks: number
+  expected_trade_date: string | null
+  calendar_source: string | null
+  items: { symbol: string; latest_trade_date: string | null; price_count: number; status: 'no_data' | 'pending' | 'stale' | 'available' }[]
+}

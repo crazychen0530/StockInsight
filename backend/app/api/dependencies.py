@@ -48,3 +48,14 @@ class QueryDatabase:
 
 def get_stock_query_service(request: Request) -> StockQueryService:
     return StockQueryService(request.app.state.query_database.session)
+
+
+def get_stock_analysis_service(request: Request):
+    from app.services.stock_analysis import StockAnalysisService
+
+    database = request.app.state.query_database
+    return StockAnalysisService(
+        database.session,
+        calendar_path=database.settings.analysis_calendar_path,
+        halts_path=database.settings.analysis_halts_path,
+    )

@@ -245,3 +245,7 @@ M1-06 已实现环境配置、HTTP 请求关联 ID、统一错误和 JSON 脱敏
 ## M4 当前实现补充
 
 M4 已落实纯 Decimal Analysis、既有 TechnicalIndicator 表、行情提交内指标重算、均线/状态只读 API、前端叠加及独立宿主机 scheduler 入口；上文 M2 阶段“尚无 Scheduler/Analysis”仅为当时历史状态。调用方向保持不变：DailyPriceService -> Repository 写行情 -> IndicatorService -> Repository 读取全历史 -> 纯 Calculator -> Repository 写指标，同一股票事务；查询不执行计算/采集。调度会话锁与采集会话锁职责分开，持久任务范围负责重启防重，显式日历和当日记录负责基本就绪检查。生产部署、真实日历授权/运维及上游稳定性仍待后续验收。详见 [MOVING_AVERAGES.md](MOVING_AVERAGES.md)、[SCHEDULER.md](SCHEDULER.md)、[OPERATIONS.md](OPERATIONS.md)。
+
+## 第一轮分析扩展（2026-10-19）
+
+`stocks/{symbol}/analysis Router -> StockAnalysisService -> Stock/DailyPrice/Indicator Repository -> PostgreSQL`。一次只读REPEATABLE READ事务提供图表、指标、体检和观察共同证据；Service调用纯`analysis/data_health.py`与既有均线计算器做校验和确定性观察，不写数据库。coverage Router经同一Service调用CoverageRepository作行情聚合。日历与有限停牌为显式只读输入。前端消费同一响应，不计算指标、不调用Provider。无Schema、核心栈或部署形态变化，规则见[第一轮说明](ANALYSIS_ROUND_ONE.md)。

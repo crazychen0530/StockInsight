@@ -26,6 +26,13 @@ export function useRequest<T>() {
       if (current === generation) loading.value = false
     }
   }
+  function reset() {
+    ++generation
+    controller?.abort()
+    data.value = null
+    error.value = null
+    loading.value = false
+  }
   onScopeDispose(() => { ++generation; controller?.abort() })
-  return { data, error, loading, run }
+  return { data, error, loading, run, reset }
 }

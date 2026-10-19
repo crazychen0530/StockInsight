@@ -6,9 +6,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from app.analysis.moving_averages import CALCULATION_VERSION
-from app.api.dependencies import get_stock_query_service
+from app.api.dependencies import get_stock_analysis_service, get_stock_query_service
+from app.schemas.analysis import CoverageResponse, StockAnalysis
 from app.schemas.indicators import IndicatorListResponse
 from app.schemas.stocks import DailyPriceListResponse, StockListResponse, StockResponse
+from app.services.stock_analysis import StockAnalysisService
 from app.services.stock_queries import StockQueryService
 
 router = APIRouter(prefix="/stocks", tags=["stocks"])
@@ -23,6 +25,28 @@ def list_stocks(
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> StockListResponse:
     return service.search(query, page=page, page_size=page_size)
+
+
+AnalysisService = Annotated[StockAnalysisService, Depends(get_stock_analysis_service)]
+
+
+@router.get("/coverage", response_model=CoverageResponse)
+def market_coverage(
+    service: AnalysisService,
+    symbols: Annotated[str, Query(max_length=1700)] = "",
+):
+    return service.coverage(symbols.split(",") if symbols else [])
+
+
+@router.get("/{symbol}/analysis", response_model=StockAnalysis)
+def stock_analysis(
+    symbol: str,
+    service: AnalysisService,
+    start_date: Annotated[date, Query()],
+    end_date: Annotated[date, Query()],
+    limit: Annotated[int, Query(ge=1, le=1000)] = 1000,
+):
+    return service.analyze(symbol, start_date, end_date, limit=limit)
 
 
 @router.get("/{symbol}", response_model=StockResponse)

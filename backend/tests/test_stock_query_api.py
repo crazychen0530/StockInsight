@@ -201,6 +201,8 @@ async def test_openapi_read_only_routes_required_dates_and_decimal_contract(clie
     assert set(document["paths"]) == {
         "/api/v1/health",
         "/api/v1/stocks",
+        "/api/v1/stocks/coverage",
+        "/api/v1/stocks/{symbol}/analysis",
         "/api/v1/stocks/{symbol}",
         "/api/v1/stocks/{symbol}/prices",
         "/api/v1/stocks/{symbol}/indicators",

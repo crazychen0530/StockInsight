@@ -1,0 +1,8 @@
+# Candidate overlay only; apply together with compose.production.yaml after release approval.
+services:
+  api:
+    environment:
+      ANALYSIS_CALENDAR_PATH: /config/analysis/calendars/sse_szse_2026.json
+      ANALYSIS_HALTS_PATH: /config/analysis/calendars/stock_halts.json
+    volumes:
+      - ./config:/config/analysis:ro

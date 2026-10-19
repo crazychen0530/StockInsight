@@ -31,6 +31,8 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       APP_TIMEZONE: ${APP_TIMEZONE:-Asia/Shanghai}
       SOURCE_POLICY_DIRECTORY: /workspace/source-settings
+      ANALYSIS_CALENDAR_PATH: /workspace/analysis-config/calendars/sse_szse_2026.json
+      ANALYSIS_HALTS_PATH: /workspace/analysis-config/calendars/stock_halts.json
       LOCAL_ADMIN_TOKEN: ${LOCAL_ADMIN_TOKEN:-}
       DATABASE_URL: postgresql+psycopg:///${POSTGRES_DB:-stockinsight}
       PGHOST: db
@@ -42,6 +44,7 @@ services:
       - "127.0.0.1:${APP_PORT:-8000}:8000"
     volumes:
       - ./backend:/workspace/backend:ro
+      - ./config:/workspace/analysis-config:ro
       - ./data/source-settings:/workspace/source-settings
     depends_on:
       db:

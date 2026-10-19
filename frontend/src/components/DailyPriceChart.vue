@@ -5,10 +5,11 @@ import { BarChart, CandlestickChart, LineChart } from 'echarts/charts'
 import { AriaComponent, DataZoomComponent, GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import { SVGRenderer } from 'echarts/renderers'
 import type { DailyPrice, Indicator } from '@/api/types'
-import { dailyPriceOption } from '@/charts/dailyPrices'
+import { dailyPriceOption, sortedBars } from '@/charts/dailyPrices'
 
 use([BarChart, CandlestickChart, LineChart, GridComponent, LegendComponent, TooltipComponent, DataZoomComponent, AriaComponent, SVGRenderer])
 const props = defineProps<{ items: DailyPrice[]; indicators?: Indicator[] }>()
+const emit = defineEmits<{ select: [date: string] }>()
 const container = ref<HTMLDivElement>()
 const failed = ref(false)
 let chart: EChartsType | undefined
@@ -25,6 +26,18 @@ const resize = () => chart?.resize()
 onMounted(() => {
   try {
     chart = init(container.value!, undefined, { renderer: 'svg' })
+    chart.on('click', (params: { dataIndex?: number }) => {
+      const bar = sortedBars(props.items)[params.dataIndex ?? -1]
+      if (bar) emit('select', bar.trade_date)
+    })
+    chart.getZr().on('click', event => {
+      const pixel = [event.offsetX, event.offsetY]
+      if (!chart?.containPixel({ gridIndex: 0 }, pixel) && !chart?.containPixel({ gridIndex: 1 }, pixel)) return
+      const position = chart?.convertFromPixel({ xAxisIndex: 0 }, [event.offsetX, event.offsetY])
+      const index = Array.isArray(position) ? position[0] : position
+      const bar = typeof index === 'number' ? sortedBars(props.items)[Math.round(index)] : undefined
+      if (bar) emit('select', bar.trade_date)
+    })
     draw()
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver(resize)

@@ -116,3 +116,29 @@ it('validates status boundaries and refuses raw error strings', async () => {
     await expect(stocksApi.status()).rejects.toMatchObject({ code: 'invalid_response' })
   }
 })
+
+it('validates the shared analysis snapshot and refuses unsafe summary states', async () => {
+  const { analysis } = await import('./fixtures')
+  let body: unknown = analysis
+  http.defaults.adapter = async config => ({ data: body, status: 200, statusText: 'OK', headers: {}, config })
+  expect((await stocksApi.analysis('000001.SZ', analysis.prices)).data_revision).toBe(analysis.data_revision)
+  for (const invalid of [
+    { ...analysis, data_revision: 'bad' },
+    { ...analysis, prices: { ...analysis.prices, symbol: '600519.SH' } },
+    { ...analysis, health: { ...analysis.health, status: 'invented' } },
+    { ...analysis, health: { ...analysis.health, expected_count: -1 } },
+    { ...analysis, observations: [{ kind: 'close_vs_ma20', trade_date: '2026-09-01', previous_date: null,
+      close: '11', ma20: '10', previous_ma20: null, value: '10', formula: 'fixture', text: 'unsafe while pending' }] },
+  ]) {
+    body = invalid
+    await expect(stocksApi.analysis('000001.SZ', analysis.prices)).rejects.toMatchObject({ code: 'invalid_response' })
+  }
+})
+it('validates coverage counts and unknown freshness rather than inferring it', async () => {
+  const { coverage } = await import('./fixtures')
+  let body: unknown = coverage
+  http.defaults.adapter = async config => ({ data: body, status: 200, statusText: 'OK', headers: {}, config })
+  expect((await stocksApi.coverage()).expected_trade_date).toBeNull()
+  body = { ...coverage, covered_stocks: -1 }
+  await expect(stocksApi.coverage()).rejects.toMatchObject({ code: 'invalid_response' })
+})

@@ -2,15 +2,46 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { stocksApi } from '@/api/stocks'
-import type { Stock, PriceList, IndicatorList } from '@/api/types'
+import type { Stock, StockAnalysis } from '@/api/types'
 import RequestState from '@/components/RequestState.vue'
+import AnalysisHealth from '@/components/AnalysisHealth.vue'
 import DailyPriceChart from '@/components/DailyPriceChart.vue'
 import { useRequest } from '@/composables/useRequest'
 import { dailySourceName, defaultRange, isDate, marketName, shanghaiTime, stockStatus } from '@/utils/display'
 const route = useRoute()
 const stock = useRequest<Stock>()
-const prices = useRequest<PriceList>()
-const indicators = useRequest<IndicatorList>()
+const analysis = useRequest<StockAnalysis>()
+const prices = { data: computed(() => analysis.data.value?.prices ?? null), loading: analysis.loading, error: analysis.error }
+const indicators = { data: computed(() => analysis.data.value?.indicators ?? null), loading: analysis.loading, error: analysis.error }
+const chartIndicators = computed(() => analysis.data.value?.health.indicator_status === 'out_of_sync' ? [] : indicators.data.value?.items)
+const advanced = ref(false)
+const expanded = ref(false)
+const tablePage = ref(1)
+const selectedDate = ref('')
+const copyMessage = ref('')
+watch(selectedDate, () => { copyMessage.value = '' })
+watch(() => route.query.date, day => {
+  if (typeof day === 'string' && prices.data.value?.items.some(row => row.trade_date === day)) selectedDate.value = day
+})
+const pageRows = computed(() => prices.data.value?.items.slice((tablePage.value - 1) * 50, tablePage.value * 50) ?? [])
+const selectedBar = computed(() => prices.data.value?.items.find(row => row.trade_date === selectedDate.value))
+const selectedIndicator = computed(() => indicators.data.value?.items.find(row => row.trade_date === selectedDate.value))
+function selectDate(day: string) { selectedDate.value = day }
+async function copyDateLink() {
+  const url = new URL(window.location.href)
+  url.searchParams.set('date', selectedDate.value)
+  url.searchParams.set('start', range.value.start_date)
+  url.searchParams.set('end', range.value.end_date)
+  try { await navigator.clipboard.writeText(url.href); copyMessage.value = '日期链接已复制' }
+  catch { copyMessage.value = url.href }
+}
+function shortcut(months: number) {
+  const end = new Date(`${defaultRange().end_date}T00:00:00Z`)
+  const start = new Date(end)
+  start.setUTCMonth(start.getUTCMonth() - months)
+  range.value = { start_date: start.toISOString().slice(0, 10), end_date: end.toISOString().slice(0, 10) }
+  void loadPrices()
+}
 const range = ref(defaultRange())
 const validation = ref('')
 const missingBasics = computed(() => {
@@ -32,19 +63,27 @@ async function loadPrices() {
   }
   validation.value = ''
   const symbol = stock.data.value?.symbol
-  if (symbol) await Promise.all([
-    prices.run(signal => stocksApi.prices(symbol, { start_date, end_date, limit: 1000 }, signal)),
-    indicators.run(signal => stocksApi.indicators(symbol, { start_date, end_date, limit: 1000 }, signal)),
-  ])
+  if (symbol) {
+    tablePage.value = 1
+    await analysis.run(signal => stocksApi.analysis(symbol, { start_date, end_date, limit: 1000 }, signal))
+    const requested = typeof route.query.date === 'string' ? route.query.date : ''
+    selectedDate.value = prices.data.value?.items.some(row => row.trade_date === requested)
+      ? requested : prices.data.value?.items.at(-1)?.trade_date ?? ''
+  }
 }
 async function loadStock() {
   const symbol = String(route.params.symbol)
   range.value = defaultRange()
+  if (typeof route.query.start === 'string' && typeof route.query.end === 'string'
+    && isDate(route.query.start) && isDate(route.query.end) && route.query.start <= route.query.end) {
+    range.value = { start_date: route.query.start, end_date: route.query.end }
+  }
+  analysis.reset()
   validation.value = ''
   await stock.run(signal => stocksApi.detail(symbol, signal))
   if (String(route.params.symbol) === symbol && stock.data.value) await loadPrices()
 }
-watch(() => route.params.symbol, loadStock, { immediate: true })
+watch(() => [route.params.symbol, route.query.start, route.query.end], loadStock, { immediate: true })
 </script>
 
 <template>
@@ -63,8 +102,13 @@ watch(() => route.params.symbol, loadStock, { immediate: true })
           </dl>
           <p v-if="missingBasics.length" class="muted">{{ missingBasics.join('、') }}暂未收录。缺少这些资料不代表股票停牌或退市，也不影响查看已收录的行情。</p>
         </div>
+        <AnalysisHealth v-if="analysis.data.value" :analysis="analysis.data.value" />
         <div class="panel">
           <h2>历史日线</h2>
+          <label><input v-model="advanced" type="checkbox" /> 进阶视图：展开方法与指标</label>
+          <div class="query-form" aria-label="快捷区间">
+            <button v-for="option in [{ n: 1, label: '近1月' }, { n: 3, label: '近3月' }, { n: 6, label: '近半年' }, { n: 12, label: '近1年' }]" :key="option.n" @click="shortcut(option.n)">{{ option.label }}</button>
+          </div>
           <form class="query-form" @submit.prevent="loadPrices">
             <label for="start-date">开始日期</label><input id="start-date" v-model="range.start_date" type="date" required />
             <label for="end-date">结束日期</label><input id="end-date" v-model="range.end_date" type="date" required />
@@ -85,35 +129,54 @@ watch(() => route.params.symbol, loadStock, { immediate: true })
                 <p>数据获取时间是系统取得行情的时间，不是交易发生的时间。相同数据重复采集时保留原时间；最近一次采集是否成功，可到<RouterLink to="/data-status">数据状态</RouterLink>查看。</p>
                 <p>来源说明只针对当前显示的行情。原始来源标识：{{ [...new Set(prices.data.value.items.map(row => row.source))].join('、') }}。</p>
               </details>
-              <DailyPriceChart :items="prices.data.value.items" :indicators="indicators.data.value?.items" />
+              <DailyPriceChart :items="prices.data.value.items" :indicators="chartIndicators" @select="selectDate" />
+              <div class="panel" aria-label="选中日期行情">
+                <label for="selected-date">选中交易日</label>
+                <select id="selected-date" v-model="selectedDate">
+                  <option v-for="bar in prices.data.value.items" :key="bar.trade_date" :value="bar.trade_date">{{ bar.trade_date }}</option>
+                </select>
+                <template v-if="selectedBar">
+                  <p>{{ selectedBar.trade_date }} · 开 {{ selectedBar.open }} / 收 {{ selectedBar.close }} / 高 {{ selectedBar.high }} / 低 {{ selectedBar.low }} 元</p>
+                  <p>MA20 {{ selectedIndicator?.ma20 ?? '—' }} · MA60 {{ selectedIndicator?.ma60 ?? '—' }}</p>
+                  <button @click="copyDateLink">复制日期链接</button><p role="status">{{ copyMessage }}</p>
+                  <RouterLink to="/learn#candles">学习如何读K线 →</RouterLink>
+                </template>
+              </div>
               <RequestState :loading="indicators.loading.value" :error="indicators.error.value" :empty="indicators.data.value?.items.length === 0"
                 empty-text="均线暂未生成，行情仍可查看。" @retry="loadPrices">
                 <template v-if="indicators.data.value">
                   <h3>均线：看一段时间的平均价格</h3>
-                  <p class="muted">5日、20日、60日均线分别是最近 5、20、60 个交易日的平均收盘价，单位为元。“—”表示历史数据不足，暂时无法计算。</p>
-                  <details class="data-explanation">
+                  <p class="muted">5日、20日、60日均线分别是最近 5、20、60 个交易日的平均收盘价，单位为元。“—”表示历史数据不足或指标尚不可用，请结合上方数据状态核查。</p>
+                  <details class="data-explanation" :open="advanced">
                     <summary>均线计算与来源说明</summary>
                     <p>均线按上方实际交易价格计算。表格中的来源仅对应该日期的行情，计算均线用到的其他日期可能来自不同来源。</p>
                     <p>计算版本：{{ indicators.data.value.calculation_version }}</p>
                   </details>
                   <p v-if="indicators.data.value.has_more">均线已截断，请缩小日期范围。</p>
+                  <details :open="advanced"><summary>均线明细（每页50条）</summary>
                   <div class="table-scroll"><table>
                     <thead><tr><th>日期</th><th>5日均线（MA5）</th><th>20日均线（MA20）</th><th>60日均线（MA60）</th><th>当日行情来源</th><th>计算时间</th></tr></thead>
-                    <tbody><tr v-for="row in indicators.data.value.items" :key="row.trade_date"><td>{{ row.trade_date }}</td>
+                    <tbody><tr v-for="row in indicators.data.value.items.filter(row => pageRows.some(bar => bar.trade_date === row.trade_date))" :key="row.trade_date"><td>{{ row.trade_date }}</td>
                       <td>{{ row.ma5 ?? '—' }}</td><td>{{ row.ma20 ?? '—' }}</td><td>{{ row.ma60 ?? '—' }}</td>
                       <td>{{ dailySourceName(row.source) }}</td><td>{{ shanghaiTime(row.computed_at) }}</td></tr></tbody>
-                  </table></div>
+                  </table></div></details>
                 </template>
               </RequestState>
-              <h3>行情明细</h3>
-              <div class="table-scroll">
+              <details :open="expanded" @toggle="expanded = ($event.target as HTMLDetailsElement).open">
+              <summary>行情明细（每页50条）</summary>
+              <div v-if="expanded" class="table-scroll">
                 <table>
                   <thead><tr><th>日期</th><th>开盘</th><th>收盘</th><th>最高</th><th>最低</th><th>成交量（股）</th><th>成交额（元）</th><th>来源</th><th>数据获取时间</th></tr></thead>
-                  <tbody><tr v-for="bar in prices.data.value.items" :key="bar.trade_date">
+                  <tbody><tr v-for="bar in pageRows" :key="bar.trade_date">
                     <td>{{ bar.trade_date }}</td><td>{{ bar.open }}</td><td>{{ bar.close }}</td><td>{{ bar.high }}</td><td>{{ bar.low }}</td>
                     <td>{{ bar.volume_shares }}</td><td>{{ bar.amount_cny }}</td><td>{{ dailySourceName(bar.source) }}</td><td>{{ shanghaiTime(bar.fetched_at) }}</td>
                   </tr></tbody>
                 </table>
+              </div></details>
+              <div class="pagination" v-if="prices.data.value.items.length > 50">
+                <button :disabled="tablePage <= 1" @click="tablePage--">上一页明细</button>
+                <span>第 {{ tablePage }} / {{ Math.ceil(prices.data.value.items.length / 50) }} 页</span>
+                <button :disabled="tablePage * 50 >= prices.data.value.items.length" @click="tablePage++">下一页明细</button>
               </div>
             </template>
           </RequestState>

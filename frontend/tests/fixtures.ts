@@ -14,3 +14,16 @@ export const indicators = {
   calculation_version: 'sma-close-v1', source_scope: 'current_day_input' as const, price_unit: 'CNY' as const, adjustment: 'none' as const,
   items: [{ symbol: '000001.SZ', trade_date: '2026-09-01', calculation_version: 'sma-close-v1', ma5: '10.1234', ma20: null, ma60: null, computed_at: '2026-09-01T10:00:00Z', source: 'fixture_simulated', fetched_at: '2026-09-01T10:00:00Z', adjustment: 'none' as const }],
 }
+
+export const analysis: import('@/api/types').StockAnalysis = {
+  symbol: stock.symbol, as_of: '2026-09-30T10:00:00Z', data_revision: 'a'.repeat(64),
+  calculation_version: 'sma-close-v1', observation_version: 'ma-observation-v1',
+  prices, indicators, observations: [],
+  health: { status: 'pending', latest_trade_date: '2026-09-01', expected_trade_date: '2026-09-30',
+    checked_start: '2026-09-01', checked_end: '2026-09-30', expected_count: null, observed_count: 1,
+    missing_dates: [], unexpected_dates: [], halt_dates: [], halt_sources: [], calendar_source: null,
+    reasons: ['listing_date_unknown'], source_changes: [], indicator_status: 'insufficient_history' },
+}
+export const coverage: import('@/api/types').Coverage = { covered_stocks: 1,
+  expected_trade_date: null, calendar_source: null,
+  items: [{ symbol: stock.symbol, latest_trade_date: '2026-09-01', price_count: 1, status: 'pending' }] }
