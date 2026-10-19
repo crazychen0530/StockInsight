@@ -1,0 +1,10 @@
+# Reuse a locally inspected immutable API image when runtime requirements are unchanged.
+# The isolated package directory avoids retaining removed modules from the base image.
+ARG PREVIOUS_APP_IMAGE
+FROM ${PREVIOUS_APP_IMAGE}
+WORKDIR /opt/stockinsight-release/backend
+COPY backend/app ./app
+COPY backend/pyproject.toml backend/constraints.txt backend/alembic.ini ./
+COPY backend/alembic ./alembic
+COPY deploy/entrypoint.py deploy/scheduler_entrypoint.py /opt/
+USER app

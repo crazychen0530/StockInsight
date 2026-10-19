@@ -1,5 +1,18 @@
 # StockInsight 会话交接
 
+## 2026-10-19：API/前端配套发布准备完成（最新）
+
+用户要求准备配套发布并验证真实数据状态与回滚；本轮完成准备和独立验收，尚未更新现有18443服务。详见[发布报告及待执行命令](docs/ANALYSIS_RELEASE_20261019.md)。
+
+- 已离线构建API `stockinsight-production-app:analysis-adb98f7`（753f7289c050）和只读前端 `stockinsight-production-proxy:analysis-adb98f7-pointer`（df50f2668a3f）；沿用现有依赖，pyproject/constraints与原API运行时哈希一致。镜像更新使用独立app目录避免残留旧模块，前端保留旧哈希资源。
+- `scripts/rehearse_analysis_release.py`在独立loopback19443上使用si_api只读账户与独立tmpfs CA，按旧配套→新API/旧前端→新配套→旧前端/新API→旧配套实际演练；认证、严格TLS、查询、禁写及回滚首页哈希通过。真实数据浏览器桌面/390px、触摸、数据状态、学习页及只读设置通过，无脚本错误。最终临时栈已清理，原所有容器ID/镜像/启动时间及三表内容哈希未变；无migration。
+- 最终证据 `data/releases/stockinsight-analysis-check-d1eb6fb8/manifest.json`，同目录browser.json与real-desktop.png/real-mobile.png。首次启动/tmpfs CA导出及验收子进程凭据加载失败均保留于先前manifest；修正后完整重跑通过，失败栈均清理。
+- 实测盘中最近已收盘交易日10月16日；全库目录5223、日线覆盖100、日线/均线各18759行。4只常用股各188条、无区间缺口，最新MA独立复算通过；因上市日期未知保持pending，观察暂停。000016.SZ最新9月3日，公告豁免到10月13日，4月29日、8月24～27日及10月14～16日共8个未解释缺口，incomplete；000514.SZ作为真实no_data对照。未采集或改写任何业务数据。
+- 本轮`.venv/bin/python -m pytest deploy/tests -q` **45 passed**；Ruff、Node22生产只读构建、文档链接/diff检查通过。前轮439后端/52前端为历史功能基线，本轮后端业务代码未变；前端修正日期同步后另跑52项/类型检查及真实、模拟浏览器，通过提示与卡片日期一致断言。旧截图保留957cd17e，最终配套证据d1eb6fb8，不使用旧前端候选f01ce63261a6。已有613KB构建提示和M6遗留不改判。
+- 本轮新增发布准备工具、镜像构建文件和文档，沿用原架构/Schema/部署形态；无远程push/合并、采购或公网窗口。Git仍feature/analysis-round-one，原四份手工文档改动及未跟踪扩展评估保留。本轮成果作独立本地提交，实际SHA见git log。
+
+下一会话可复制：阅读AGENTS与最新规划/任务/交接、ADR及docs/ANALYSIS_RELEASE_20261019.md，核对候选镜像、原API778c28ec3245/代理1d0f94adc483、原容器状态和备份；如用户已授权正式应用，仅按报告先API后proxy更新18443并验证，失败时先旧proxy后旧API回退。保持DB/scheduler/monitor/backup、认证/TLS及原手工内容，不开公网、不采集或修改数据、不自动合并/push。缺上市日期与八个缺口另行核验，不能用发布掩盖。
+
 ## 2026-10-19：第一轮功能扩展交付（最新）
 
 用户明确要求按扩展评估执行第一轮；完成数据体检、确定性均线观察、详情分层和搜索/首页行情覆盖。范围、接口、状态和发布说明见[第一轮说明](docs/ANALYSIS_ROUND_ONE.md)，ADR-030。沿用Router→Service→Repository及后端纯计算层；无新Schema、依赖、复权/风险指标/AI/账户变化。

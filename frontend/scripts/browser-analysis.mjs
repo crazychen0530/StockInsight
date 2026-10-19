@@ -78,6 +78,8 @@ try {
   const beforeTap = await page.getByLabel('选中交易日').inputValue()
   await page.locator('.chart-canvas').tap({ position: { x: 160, y: 160 } })
   assert.notEqual(await page.getByLabel('选中交易日').inputValue(), beforeTap)
+  const tooltipDate = (await page.locator('.chart-canvas text').allTextContents()).filter(text => /^\d{4}-\d{2}-\d{2}$/.test(text)).at(-1)
+  assert.equal(await page.getByLabel('选中交易日').inputValue(), tooltipDate)
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await page.screenshot({ path: '/tmp/stockinsight-round1-mobile.png', fullPage: true })
   mode = 'truncated'

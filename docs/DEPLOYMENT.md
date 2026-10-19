@@ -231,3 +231,7 @@ python3 scripts/verify_production.py
 首次启动即刻探测出现ConnectionResetError，随后11项全部通过；不宣称零停机。实际生产浏览器 `/learn` 与真实图表通过，TLS信任方式详见学习专题。已忽略的 `.env.production` 仅PROXY_IMAGE改为新标签。
 
 回滚：把上面命令的PROXY_IMAGE恢复 `stockinsight-production-proxy:m6-validated`，只重建proxy，再运行验证；同步私有env标签防止下次部署反向覆盖。旧镜像保留，数据库不回滚。此回滚路径未在本次实际执行，不伪记为演练通过。无需购买服务器，M6-04原遗留事项不改判。
+
+## 2026-10-19 第一轮分析API与前端配套发布准备
+
+已构建API/只读前端候选，并以现有si_api账户在独立本机HTTPS栈核验真实数据，完成旧配套→新API→新配套→旧前端→旧配套的逆序回滚；原服务/业务表内容未变。现有18443尚未切换。不可变镜像、实测数据问题、证据、仅更新API/proxy的具体命令和回滚见[本轮发布说明](ANALYSIS_RELEASE_20261019.md)。后续发布必须同时考虑API与前端、保持analysis只读配置挂载；不使用会同时更新采集/监控或执行migration的全服务操作。

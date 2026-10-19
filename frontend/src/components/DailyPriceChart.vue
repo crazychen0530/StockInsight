@@ -26,16 +26,12 @@ const resize = () => chart?.resize()
 onMounted(() => {
   try {
     chart = init(container.value!, undefined, { renderer: 'svg' })
-    chart.on('click', (params: { dataIndex?: number }) => {
-      const bar = sortedBars(props.items)[params.dataIndex ?? -1]
-      if (bar) emit('select', bar.trade_date)
-    })
-    chart.getZr().on('click', event => {
-      const pixel = [event.offsetX, event.offsetY]
-      if (!chart?.containPixel({ gridIndex: 0 }, pixel) && !chart?.containPixel({ gridIndex: 1 }, pixel)) return
-      const position = chart?.convertFromPixel({ xAxisIndex: 0 }, [event.offsetX, event.offsetY])
-      const index = Array.isArray(position) ? position[0] : position
-      const bar = typeof index === 'number' ? sortedBars(props.items)[Math.round(index)] : undefined
+    // Use the same snapped category as the tooltip, including touch and zoom.
+    chart.on('updateAxisPointer', (event: unknown) => {
+      const pointer = event as { axesInfo?: { axisDim: string; value: number | string }[] }
+      const axis = pointer.axesInfo?.find(info => info.axisDim === 'x')
+      const bars = sortedBars(props.items)
+      const bar = typeof axis?.value === 'number' ? bars[axis.value] : bars.find(row => row.trade_date === axis?.value)
       if (bar) emit('select', bar.trade_date)
     })
     draw()
