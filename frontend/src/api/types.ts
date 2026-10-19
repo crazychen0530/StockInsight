@@ -3,6 +3,8 @@ export interface Stock {
   symbol: string
   name: string
   exchange: 'SH' | 'SZ'
+  list_date_source?: string | null
+  list_date_fetched_at?: string | null
   list_date: string | null
   status: string
   source: string | null
@@ -139,4 +141,22 @@ export interface Coverage {
   expected_trade_date: string | null
   calendar_source: string | null
   items: { symbol: string; latest_trade_date: string | null; price_count: number; status: 'no_data' | 'pending' | 'stale' | 'available' }[]
+}
+
+export interface Research {
+  symbol: string
+  start_date: string
+  end_date: string
+  status: 'complete' | 'pending' | 'no_data'
+  snapshot: { id: string; content_hash: string; source: string; source_interface: string; adjustment: 'qfq'; fetched_at: string; requested_start: string; requested_end: string; point_count: number } | null
+  reasons: string[]
+  missing_dates: string[]
+  halt_dates: string[]
+  halt_sources: string[]
+  calendar_source: string | null
+  statistics: { price_change: string; max_drawdown: string; annualized_volatility: string | null; annualization_days: number; price_count: number; return_count: number; first_date: string; last_date: string; peak_date: string; trough_date: string } | null
+  algorithm_version: string
+  formulas: Record<string, string>
+  value_unit: 'ratio'
+  disclosure: string
 }

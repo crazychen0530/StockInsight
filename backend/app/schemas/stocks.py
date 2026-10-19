@@ -15,6 +15,8 @@ class StockResponse(BaseModel):
     exchange: Literal["SH", "SZ"]
     list_date: date | None
     status: str
+    list_date_source: str | None = None
+    list_date_fetched_at: datetime | None = None
     source: str | None = None
     fetched_at: datetime | None = None
 

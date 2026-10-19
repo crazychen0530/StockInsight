@@ -1,5 +1,5 @@
 import { ApiError, get } from './client'
-import type { DailyPrice, PriceList, PriceQuery, Stock, StockList, Indicator, IndicatorList, DataStatus, StockAnalysis, Coverage } from './types'
+import type { DailyPrice, PriceList, PriceQuery, Stock, StockList, Indicator, IndicatorList, DataStatus, StockAnalysis, Coverage, Research } from './types'
 import { isDate } from '@/utils/display'
 
 function assert(condition: unknown): asserts condition {
@@ -123,7 +123,35 @@ function parseCoverage(value: unknown): Coverage {
   return value as unknown as Coverage
 }
 
+function parseResearch(value: unknown): Research {
+  assert(record(value) && text(value.symbol) && date(value.start_date) && date(value.end_date)
+    && ['complete', 'pending', 'no_data'].includes(String(value.status))
+    && value.algorithm_version === 'qfq-close-statistics-v1' && value.value_unit === 'ratio'
+    && Array.isArray(value.reasons) && value.reasons.every(text)
+    && ['missing_dates', 'halt_dates'].every(key => Array.isArray(value[key]) && (value[key] as unknown[]).every(date))
+    && Array.isArray(value.halt_sources) && value.halt_sources.every(text)
+    && nullableText(value.calendar_source) && text(value.disclosure) && record(value.formulas))
+  if (value.snapshot !== null) {
+    const snap = value.snapshot
+    assert(record(snap) && text(snap.id) && text(snap.content_hash) && /^[a-f0-9]{64}$/.test(snap.content_hash)
+      && text(snap.source) && text(snap.source_interface) && snap.adjustment === 'qfq'
+      && timestamp(snap.fetched_at) && date(snap.requested_start) && date(snap.requested_end) && integer(snap.point_count))
+  }
+  if (value.statistics !== null) {
+    const stats = value.statistics
+    const ratio = (v: unknown) => text(v) && /^-?\d+(\.\d+)?$/.test(v) && Number.isFinite(Number(v))
+    assert(value.status === 'complete' && value.snapshot !== null && record(stats)
+      && ratio(stats.price_change) && ratio(stats.max_drawdown)
+      && (stats.annualized_volatility === null || ratio(stats.annualized_volatility))
+      && stats.annualization_days === 252 && integer(stats.price_count) && integer(stats.return_count)
+      && ['first_date', 'last_date', 'peak_date', 'trough_date'].every(key => date(stats[key])))
+  } else assert(value.status !== 'complete')
+  return value as unknown as Research
+}
+
 export const stocksApi = {
+  research: (symbol: string, query: PriceQuery & { version?: string }, signal?: AbortSignal) =>
+    get(`/stocks/${encodeURIComponent(symbol)}/research`, query, signal, parseResearch),
   analysis: (symbol: string, query: PriceQuery, signal?: AbortSignal) =>
     get(`/stocks/${encodeURIComponent(symbol)}/analysis`, query, signal, parseAnalysis),
   coverage: (symbols: string[] = [], signal?: AbortSignal) =>

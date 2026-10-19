@@ -60,3 +60,8 @@ curl --silent 'http://127.0.0.1:8000/api/v1/stocks/000001.SZ/prices?start_date=2
 新增 28 个非 PostgreSQL 测试和 5 个 PostgreSQL API 集成测试，覆盖参数/错误/精度/单位/来源、只读事务、并发快照和 Provider 禁止调用。完整回归需分别新建空库并注入 `STOCK_TEST_DATABASE_URL`（`*_stocks_test`）、`DAILY_PRICE_TEST_DATABASE_URL`（`*_prices_test`）、`JOB_TEST_DATABASE_URL`（`*_jobs_test`）、`TEST_DATABASE_URL`（`*_migration_test`）、`QUERY_API_TEST_DATABASE_URL`（`*_query_api_test`），通过 PG* 私下传入凭据后运行 `.venv/bin/python -m pytest backend -q`。不得复用非空库或指向开发库；fixture 首先检查空库，再 Alembic upgrade/check。查询 fixture 的写入/清理由独立测试连接承担，HTTP 使用真实只读应用连接。
 
 官方行为参考：[FastAPI 同步路由](https://fastapi.tiangolo.com/async/)、[Pydantic Decimal 序列化](https://docs.pydantic.dev/latest/api/standard_library_types/#decimals)。本轮实际结果与测试库见[交接文档](../SESSION_HANDOFF.md)。
+
+
+## 2026-10-19 第二轮只读查询
+
+股票列表/详情增加可空list_date_source和list_date_fetched_at，来源只对应上市日期，保留原source/fetched_at的未知语义。新增GET /stocks/{symbol}/research，单一不可变前复权收盘价版本的研究统计、日期/公式/证据与no_data/pending状态，详见[第二轮契约](ANALYSIS_ROUND_TWO.md)。原prices/indicators/analysis保持不复权语义，HTTP不执行采集或迁移。

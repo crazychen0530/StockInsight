@@ -249,3 +249,12 @@ M4 已落实纯 Decimal Analysis、既有 TechnicalIndicator 表、行情提交�
 ## 第一轮分析扩展（2026-10-19）
 
 `stocks/{symbol}/analysis Router -> StockAnalysisService -> Stock/DailyPrice/Indicator Repository -> PostgreSQL`。一次只读REPEATABLE READ事务提供图表、指标、体检和观察共同证据；Service调用纯`analysis/data_health.py`与既有均线计算器做校验和确定性观察，不写数据库。coverage Router经同一Service调用CoverageRepository作行情聚合。日历与有限停牌为显式只读输入。前端消费同一响应，不计算指标、不调用Provider。无Schema、核心栈或部署形态变化，规则见[第一轮说明](ANALYSIS_ROUND_ONE.md)。
+
+
+## 第二轮分析扩展（2026-10-19，ADR-031已确认）
+
+`research Router -> ResearchService -> ResearchRepository -> PostgreSQL`：只读REPEATABLE READ读取一个版本的全部收盘价，再以纯Decimal计算器验证/计算所选研究区间。复用显式交易日历与有限停牌登记；缺失上市日、日历覆盖、未解释缺日、异常日期或不合法价格时不输出统计。
+
+`research_cli -> ResearchCaptureService -> ResearchProvider -> bounded SDK worker -> ResearchRepository`：上市日期仅更新stocks的list_date与专属来源/获取时间；前复权从上市日起请求完整历史，经校验后原子写入research_snapshots/research_closes。现有daily_prices和technical_indicators不参与这些写入。数据库触发器阻止快照/价格更新删除、提交后追加价格和部分发布；相同内容去重，上游历史修订新建版本。原始价格/MA接口保持原口径。
+
+新表及stocks上市日期来源列均由0002迁移管理；生产应用回滚保留新增表和已采集资料。仅在隔离空库验证降级，不能以回滚应用为由删除生产快照。

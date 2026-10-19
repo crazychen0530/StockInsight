@@ -5,6 +5,7 @@ import { stocksApi } from '@/api/stocks'
 import type { Stock, StockAnalysis } from '@/api/types'
 import RequestState from '@/components/RequestState.vue'
 import AnalysisHealth from '@/components/AnalysisHealth.vue'
+import ResearchPanel from '@/components/ResearchPanel.vue'
 import DailyPriceChart from '@/components/DailyPriceChart.vue'
 import { useRequest } from '@/composables/useRequest'
 import { dailySourceName, defaultRange, isDate, marketName, shanghaiTime, stockStatus } from '@/utils/display'
@@ -102,6 +103,7 @@ watch(() => [route.params.symbol, route.query.start, route.query.end], loadStock
           </dl>
           <p v-if="missingBasics.length" class="muted">{{ missingBasics.join('、') }}暂未收录。缺少这些资料不代表股票停牌或退市，也不影响查看已收录的行情。</p>
         </div>
+        <p v-if="stock.data.value.list_date_source" class="muted">上市日期来源：{{ stock.data.value.list_date_source }}；获取时间：{{ shanghaiTime(stock.data.value.list_date_fetched_at ?? null) }}</p>
         <AnalysisHealth v-if="analysis.data.value" :analysis="analysis.data.value" />
         <div class="panel">
           <h2>历史日线</h2>
@@ -182,6 +184,7 @@ watch(() => [route.params.symbol, route.query.start, route.query.end], loadStock
           </RequestState>
           <p class="muted">行情仅供研究参考。</p>
         </div>
+        <ResearchPanel :symbol="stock.data.value.symbol" :start="analysis.data.value?.prices.start_date ?? range.start_date" :end="analysis.data.value?.prices.end_date ?? range.end_date" />
       </template>
     </RequestState>
   </section>

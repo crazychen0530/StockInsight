@@ -366,3 +366,17 @@ Git继续feature/m6-production-deployment HEAD4496600，暂存为空，未commit
 ```text
 继续StockInsight。先阅读AGENTS、PROJECT_PLAN、TASKS、SESSION_HANDOFF、docs/DECISIONS及docs/STOCK_LEARNING.md，核对main/远端和实际服务。学习页已部署，本轮先根据真实使用反馈复核/完善学习体验；若无具体反馈，先只读诊断stockinsight-local-scheduler反复重启，报告原因与建议，不自动重启或修复。保护生产API/数据库/停牌调度/监控，不自行续期开公网、采购或启动新业务里程碑；新改动的部署与Git推送按当轮授权执行。
 ```
+
+
+## 2026-10-19 第二轮与数据修复最新交接
+
+当前分支feature/data-repair-round-two，基于1aad2a7。用户明确确认docs/ANALYSIS_ROUND_TWO_PROPOSAL.md后已实现、测试并发布第二轮代码；真实数据验收尚受东方财富历史接口阻塞。详细镜像、备份、日志路径及回滚见[本轮发布回执](docs/ANALYSIS_ROUND_TWO_PUBLISHED_20261019.md)。
+
+- 100/100已有行情股票的上市日、专属来源和UTC时间已真实补齐，98只IPO报表、2只F10；原名称/状态未覆盖。不宣称整个5223目录资料齐全。
+- 康佳登记为4-29一天、8-24至27、9-4至10-17；10-17收到终止上市决定但没有确切摘牌日期，不无限豁免10-19。五股截至10-16complete，截至10-19均缺10-19且不生成观察。
+- schema=0002_research_snapshots；原日线/MA各18760，新增研究快照0。HTTP只读角色不写；代码支持真实qfq完整历史采集和统计，但五股均provider_unavailable，页面明确no_data，未混用腾讯。
+- 18443当前API decf313e8add、代理9bf6194310bf；仅这两个容器更新，.env.production对应精确ID已持久化。其他既有容器未换镜像或重启；不存在本轮遗留临时入口栈。
+- 最终后端475、前端55、部署45通过；TS、只读生产构建、Ruff、diff检查通过。独立19443配对/回滚与18443真实桌面/手机浏览器通过。加密备份真实恢复到独立空库，本地证据，不宣称异地。
+- 用户原有CHANGELOG/TASKS/SESSION_HANDOFF/LOCAL_SERVER改动和未跟踪评估文档保留，不混入本轮提交；本轮本地提交，不push，不合main，不发布公网，不买服务器。
+
+下一次直接执行：先阅读规定文档并核对API/代理精确镜像、source-policy=eastmoney/revision1、schema0002和100只资料覆盖；重试东方财富历史K线及既有代理（不得关闭TLS/伪造来源）。找到可靠出口后，仅用受控CLI补10-19缺日，再尝试从上市日起采qfq完整快照；遇非正前复权历史按已批准拒收/待核验，不能截断冒充完整。复核康佳新公告与具体摘牌日期，有限更新登记；实采成功才验收版本哈希、统计与18443，更新未完成任务。

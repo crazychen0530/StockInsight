@@ -46,6 +46,18 @@ try {
   assert.equal(await page.locator('#selected-date').inputValue(), body.prices.items.at(-1).trade_date)
   if (body.health.status !== 'complete') await page.getByText('暂不生成综合观察', { exact: false }).waitFor()
   await page.getByRole('link', { name: '学习如何读K线 →' }).waitFor()
+  if (args['--research'] === 'true') {
+    await page.getByRole('heading', { name: '前复权价格研究', exact: true }).waitFor()
+    await page.getByText('尚未收录此前复权快照', { exact: false }).waitFor()
+    const research = await page.evaluate(async ({ start, end }) => {
+      const r = await fetch(`/api/v1/stocks/600519.SH/research?start_date=${start}&end_date=${end}`)
+      if (!r.ok) throw new Error('Research read failed')
+      return r.json()
+    }, { start, end })
+    assert.equal(research.status, 'no_data')
+    assert.equal(research.statistics, null)
+    assert.equal(research.snapshot, null)
+  }
   await page.screenshot({ path: `${args['--output']}/real-desktop.png`, fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.locator('.chart-canvas').scrollIntoViewIfNeeded()

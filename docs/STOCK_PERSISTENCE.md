@@ -73,3 +73,8 @@ TEST_DATABASE_URL=postgresql+psycopg:///new_m2_03_migration_test \
 实际完整回归 256 passed、无 skip；非 PostgreSQL 回归 249 passed、7 deselected。覆盖真实提交后独立连接读取、重复同步不改写、未知信息保护、缺席/空结果、字面匹配/分页、跨 SQL 分块失败回滚与恢复、并发 UPSERT、查询一致快照；未修改前端，不重复前端测试。
 
 初次完整回归发现 `rowcount=-1`，改为 RETURNING 后用另一对全新数据库复测通过。具体库名与验证记录见 SESSION_HANDOFF.md；开发库 stockinsight 和原持久卷保留，三服务继续运行。以上为 M2-03 验收记录；M2-04 日线已完成，最新回归与下一任务 M2-05 见会话交接，不需要购买服务器。
+
+
+## 2026-10-19 上市日期来源扩展
+
+0002迁移新增可空list_date_source（varchar128）、list_date_fetched_at（timestamptz），专属上市日期证据，不能代表名称/上市状态的全量来源。目录同步缺上市日时保留已知日期及证据，有显式日期时对应更新来源字段。受控补采独立走ResearchCaptureService -> ResearchRepository，只修改这三列，不覆盖名称或状态。见[第二轮说明](ANALYSIS_ROUND_TWO.md)。

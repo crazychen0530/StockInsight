@@ -14,6 +14,8 @@ from app.models import DailyPrice, DataSyncJob, Stock, TechnicalIndicator
 
 EXPECTED_TABLES = {
     "alembic_version",
+    "research_snapshots",
+    "research_closes",
     "stocks",
     "daily_prices",
     "technical_indicators",
@@ -179,6 +181,68 @@ def test_initial_migration_upgrade_constraints_and_downgrade(
             )
         )
         connection.execute(active_job_sql)  # Terminal attempts release the same-scope guard.
+
+    from sqlalchemy.exc import DBAPIError
+
+    from app.core.database import create_session_factory
+    from app.models import ResearchClose, ResearchSnapshot
+    from app.repositories.research import ResearchRepository
+
+    sessions = create_session_factory(engine)
+    sample = [(date(2026, 1, 5), Decimal("10")), (date(2026, 1, 6), Decimal("12"))]
+    with sessions() as session, session.begin():
+        repository = ResearchRepository(session)
+        version, created = repository.append(
+            symbol="600519.SH",
+            points=sample,
+            content_hash="a" * 64,
+            fetched_at=now,
+            start=sample[0][0],
+            end=sample[-1][0],
+        )
+        assert created
+    with sessions() as session, session.begin():
+        repeated, created = ResearchRepository(session).append(
+            symbol="600519.SH",
+            points=sample,
+            content_hash="a" * 64,
+            fetched_at=now,
+            start=sample[0][0],
+            end=sample[-1][0],
+        )
+        assert (repeated, created) == (version, False)
+        next_version, created = ResearchRepository(session).append(
+            symbol="600519.SH",
+            points=[(d, p * 2) for d, p in sample],
+            content_hash="b" * 64,
+            fetched_at=now,
+            start=sample[0][0],
+            end=sample[-1][0],
+        )
+        assert next_version != version and created
+    for statement in [
+        sa.update(ResearchClose).where(ResearchClose.snapshot_id == version).values(close=99),
+        sa.delete(ResearchSnapshot).where(ResearchSnapshot.id == version),
+        sa.insert(ResearchClose).values(snapshot_id=version, trade_date=date(2026, 1, 7), close=20),
+        sa.insert(ResearchSnapshot).values(
+            id="partial",
+            symbol="600519.SH",
+            source="fixture",
+            source_interface="fixture",
+            adjustment="qfq",
+            fetched_at=now,
+            requested_start=sample[0][0],
+            requested_end=sample[-1][0],
+            content_hash="c" * 64,
+            point_count=2,
+        ),
+    ]:
+        with pytest.raises(DBAPIError):
+            with engine.begin() as connection:
+                connection.execute(statement)
+    with sessions() as session:
+        assert ResearchRepository(session).points(version) == sample
+        assert session.get(ResearchSnapshot, "partial") is None
 
     command.downgrade(config, "base")
     assert sa.inspect(engine).get_table_names() == ["alembic_version"]

@@ -8,6 +8,8 @@ from app.models import DailyPrice, DataSyncJob, Stock, TechnicalIndicator
 
 def test_initial_metadata_contains_only_planned_tables() -> None:
     assert set(Base.metadata.tables) == {
+        "research_snapshots",
+        "research_closes",
         "stocks",
         "daily_prices",
         "technical_indicators",

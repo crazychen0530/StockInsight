@@ -88,3 +88,8 @@ Docker不可用：在原环境启动Docker/WSL后重试；需要sudo时由用户
 ## 本机已应用的停牌修复
 
 2026-10-12经针对性授权，仅scheduler/monitor更新为修复镜像，使用data/runtime/halt-scheduler.json及halt-candidate.env的独立配置，原私有配置不覆盖。日常start/public只启动现有容器，会保留修复版本；不要手动清理这两个配置文件。若使用Compose维护，需按[修复部署记录](M6_REMEDIATION_20261012.md)带已有transport告警CA与halt overlay，不要直接运行全量release退回旧镜像。停牌公告登记只到10月13日，届满须复核。
+
+
+## 2026-10-19 第二轮18443最新状态
+
+第二轮代码已定向更新API与代理；当前精确镜像、前一配对、schema0002和备份/回滚见[本轮回执](ANALYSIS_ROUND_TWO_PUBLISHED_20261019.md)。其余既有容器未更改。100只已有行情股票上市日补齐，原行情与MA各18760条；研究快照仍0，真实前复权采集等待东方财富历史接口可靠恢复。页面显示尚未收录，不将部署成功等同于数据完整。19443临时栈已清理，无公网发布或新服务器购买。

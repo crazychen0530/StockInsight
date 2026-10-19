@@ -37,6 +37,8 @@ class Stock(Base):
     exchange: Mapped[str] = mapped_column(String(8), nullable=False)
     list_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     status: Mapped[str] = mapped_column(String(24), nullable=False)
+    list_date_source: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    list_date_fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class DailyPrice(Base):

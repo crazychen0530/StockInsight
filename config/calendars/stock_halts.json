@@ -3,11 +3,27 @@
   "records": [
     {
       "symbol": "000016.SZ",
+      "start": "2026-04-29",
+      "confirmed_through": "2026-04-29",
+      "source_url": "https://static.cninfo.com.cn/finalpage/2026-04-29/1225231978.PDF",
+      "published_at": "2026-04-29",
+      "verified_at": "2026-10-19"
+    },
+    {
+      "symbol": "000016.SZ",
+      "start": "2026-08-24",
+      "confirmed_through": "2026-08-27",
+      "source_url": "https://static.cninfo.com.cn/finalpage/2026-08-28/1225522074.PDF",
+      "published_at": "2026-08-28",
+      "verified_at": "2026-10-19"
+    },
+    {
+      "symbol": "000016.SZ",
       "start": "2026-09-04",
-      "confirmed_through": "2026-10-13",
-      "source_url": "https://disc.static.szse.cn/download/disc/disk03/finalpage/2026-09-28/28069408-51ea-40c2-b87a-9e12d0126af4.PDF",
-      "published_at": "2026-09-28",
-      "verified_at": "2026-10-12"
+      "confirmed_through": "2026-10-17",
+      "source_url": "https://static.cninfo.com.cn/finalpage/2026-10-17/1225608144.PDF",
+      "published_at": "2026-10-17",
+      "verified_at": "2026-10-19"
     }
   ]
 }

@@ -6,10 +6,16 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 
 from app.analysis.moving_averages import CALCULATION_VERSION
-from app.api.dependencies import get_stock_analysis_service, get_stock_query_service
+from app.api.dependencies import (
+    get_research_service,
+    get_stock_analysis_service,
+    get_stock_query_service,
+)
 from app.schemas.analysis import CoverageResponse, StockAnalysis
 from app.schemas.indicators import IndicatorListResponse
+from app.schemas.research import ResearchResponse
 from app.schemas.stocks import DailyPriceListResponse, StockListResponse, StockResponse
+from app.services.research import ResearchService
 from app.services.stock_analysis import StockAnalysisService
 from app.services.stock_queries import StockQueryService
 
@@ -77,3 +83,14 @@ def indicators(
     return service.indicators(
         symbol, start_date, end_date, limit=limit, calculation_version=calculation_version
     )
+
+
+@router.get("/{symbol}/research", response_model=ResearchResponse)
+def research_analysis(
+    symbol: str,
+    service: Annotated[ResearchService, Depends(get_research_service)],
+    start_date: Annotated[date, Query()],
+    end_date: Annotated[date, Query()],
+    version: Annotated[str | None, Query(pattern=r"^[a-f0-9-]{36}$")] = None,
+):
+    return service.analyze(symbol, start_date, end_date, version=version)

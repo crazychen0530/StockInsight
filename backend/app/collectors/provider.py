@@ -13,6 +13,8 @@ class StockInfo:
     exchange: Literal["SH", "SZ"]
     list_date: date | None = None
     status: str = "unknown"
+    list_date_source: str | None = None
+    list_date_fetched_at: datetime | None = None
 
 
 @dataclass(frozen=True)

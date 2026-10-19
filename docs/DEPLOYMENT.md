@@ -239,3 +239,8 @@ python3 scripts/verify_production.py
 ## 2026-10-19 实际应用第一轮API与前端
 
 用户明确授权后已按先API后proxy仅更新现有两个服务，18443的28项HTTP及真实桌面/390px验收通过；原CA/认证/端口、其他容器和三表数据未变。私有env镜像值已同步，今后重建API需保留`deploy/compose.analysis.yaml`。来源共享配置切为eastmoney/revision1，历史数据不重写；scheduler已读到新配置但其Provider真实探测仍失败，不能声称自动采集已恢复。具体证据、数据问题、回滚点与旧备份回执限制见[实际发布报告](ANALYSIS_PUBLISHED_20261019.md)。
+
+
+## 2026-10-19 第二轮Schema与配套发布
+
+本地18443已在加密备份及独立恢复验证后升级至0002_research_snapshots，只替换API/代理。部署形态不变，研究采集仍为显式CLI。回滚先旧前端再旧API，保留新增表和已补上市资料；Schema降级只在隔离库验收，不能因应用回退删除生产数据。镜像、证据及真实上游限制见[本轮回执](ANALYSIS_ROUND_TWO_PUBLISHED_20261019.md)。

@@ -12,6 +12,8 @@ def main() -> int:
     request = json.load(sys.stdin)
     if request["interface"] not in {
         "stock_info_a_code_name",
+        "stock_individual_info_em",
+        "eastmoney_listing_date",
         "stock_zh_a_hist",
         "stock_zh_a_hist_tx",
     }:
@@ -25,7 +27,28 @@ def main() -> int:
         except ImportError:
             return 13
         try:
-            frame = getattr(akshare, request["interface"])(**request["parameters"])
+            if request["interface"] == "eastmoney_listing_date":
+                import pandas as pd
+                import requests
+
+                symbol = request["parameters"]["symbol"]
+                import re
+
+                if not re.fullmatch(r"[0-9]{6}", symbol):
+                    return 11
+                response = requests.get(
+                    "https://emweb.securities.eastmoney.com/PC_HSF10/CompanySurvey/PageAjax",
+                    params={"code": ("SH" if symbol.startswith("6") else "SZ") + symbol},
+                    timeout=request["parameters"]["timeout"],
+                )
+                response.raise_for_status()
+                rows = response.json()["fxxg"]
+                if not isinstance(rows, list) or len(rows) != 1:
+                    return 11
+                frame = pd.DataFrame(rows)
+
+            else:
+                frame = getattr(akshare, request["interface"])(**request["parameters"])
             for column in ("日期", "date"):
                 if column not in frame.columns:
                     continue

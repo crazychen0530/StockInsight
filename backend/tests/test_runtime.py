@@ -153,6 +153,7 @@ async def test_test_only_routes_are_not_in_production_app(client: AsyncClient) -
         "/api/v1/stocks",
         "/api/v1/stocks/coverage",
         "/api/v1/stocks/{symbol}/analysis",
+        "/api/v1/stocks/{symbol}/research",
         "/api/v1/stocks/{symbol}",
         "/api/v1/stocks/{symbol}/prices",
         "/api/v1/stocks/{symbol}/indicators",

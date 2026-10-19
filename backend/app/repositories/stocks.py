@@ -21,7 +21,15 @@ class StockRepository:
         row = self.session.get(Stock, symbol)
         if row is None:
             return None
-        return StockInfo(row.symbol, row.name, row.exchange, row.list_date, row.status)
+        return StockInfo(
+            row.symbol,
+            row.name,
+            row.exchange,
+            row.list_date,
+            row.status,
+            row.list_date_source,
+            row.list_date_fetched_at,
+        )
 
     def upsert(self, records: tuple[StockInfo, ...]) -> int:
         """Return changed rows (inserted or updated), not the number of new securities."""
@@ -36,6 +44,14 @@ class StockRepository:
                 "name": incoming.name,
                 "exchange": incoming.exchange,
                 "list_date": func.coalesce(incoming.list_date, table.c.list_date),
+                "list_date_source": case(
+                    (incoming.list_date.is_(None), table.c.list_date_source),
+                    else_=incoming.list_date_source,
+                ),
+                "list_date_fetched_at": case(
+                    (incoming.list_date.is_(None), table.c.list_date_fetched_at),
+                    else_=incoming.list_date_fetched_at,
+                ),
                 "status": case(
                     (incoming.status == "unknown", table.c.status), else_=incoming.status
                 ),
@@ -69,5 +85,14 @@ class StockRepository:
             .limit(page_size)
         ).all()
         return tuple(
-            StockInfo(row.symbol, row.name, row.exchange, row.list_date, row.status) for row in rows
+            StockInfo(
+                row.symbol,
+                row.name,
+                row.exchange,
+                row.list_date,
+                row.status,
+                row.list_date_source,
+                row.list_date_fetched_at,
+            )
+            for row in rows
         ), total

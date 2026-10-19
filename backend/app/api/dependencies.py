@@ -59,3 +59,14 @@ def get_stock_analysis_service(request: Request):
         calendar_path=database.settings.analysis_calendar_path,
         halts_path=database.settings.analysis_halts_path,
     )
+
+
+def get_research_service(request: Request):
+    from app.services.research import ResearchService
+
+    database = request.app.state.query_database
+    return ResearchService(
+        database.session,
+        calendar_path=database.settings.analysis_calendar_path,
+        halts_path=database.settings.analysis_halts_path,
+    )
