@@ -69,6 +69,20 @@ try {
   assert(tooltipDate, 'Visible tooltip date is required')
   assert.equal(await page.locator('#selected-date').inputValue(), tooltipDate, 'Date card must match the tooltip')
   await page.screenshot({ path: `${args['--output']}/real-mobile.png`, fullPage: true })
+  // A shorter verified window must produce real deterministic observations as well.
+  const summaryResponse = page.waitForResponse(response => response.url().includes('/600519.SH/analysis?'))
+  await page.goto(`${origin}/stocks/600519.SH?start=2026-07-01&end=2026-10-19`)
+  const summary = await (await summaryResponse).json()
+  assert.equal(summary.health.status, 'complete')
+  assert.equal(summary.health.indicator_status, 'verified')
+  assert(summary.observations.length > 0)
+  for (const row of summary.observations) await page.getByText(`${row.trade_date}：${row.text}`, { exact: true }).waitFor()
+  assert.equal(await page.getByText('暂不生成综合观察', { exact: false }).count(), 0)
+  await page.getByText('查看计算依据', { exact: true }).first().click()
+  const observation = summary.observations[0]
+  await page.getByText(`公式：${observation.formula} = ${observation.value}`, { exact: true }).waitFor()
+  assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await page.screenshot({ path: `${args['--output']}/real-summary-mobile.png`, fullPage: true })
   await page.goto(`${origin}/source-settings`)
   await page.getByText('当前为受邀只读环境，采集策略由运维人员维护。').waitFor()
   assert.equal(await page.locator('input[type=password],form').count(), 0)
@@ -128,6 +142,7 @@ try {
   fs.writeFileSync(`${args['--output']}/browser.json`, JSON.stringify({ status: 'passed', real_data: true,
     symbol: body.symbol, latest_trade_date: body.health.latest_trade_date, health: body.health.status,
     observations: body.observations.length, desktop: true, mobile_390: true, source_settings_read_only: true,
+    verified_window_observations: summary.observations.length, real_summary_evidence: true,
     verified_tls_chain_and_hostname: true, page_errors: errors.length }, null, 2))
   console.log('PASS real data desktop/390px, data health, observed date, read-only settings, learning and TLS')
 } finally { await browser.close() }

@@ -10,6 +10,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import ssl
 import subprocess
 import time
@@ -69,6 +70,8 @@ def request(origin, ca, password, path, *, method="GET", authenticated=True):
 
 
 def compose_spec(api_image, proxy_image, original_api, original_proxy, port):
+    if type(port) is not int or not 19000 <= port <= 19999:
+        raise ValueError("Rehearsal port must be in 19000..19999")
     env = dict(value.split("=", 1) for value in original_api["Config"]["Env"])
     if env.get("PGUSER") != "si_api" or env.get("APP_ENV") != "production":
         raise ValueError("Expected production read-only API role")
@@ -154,7 +157,7 @@ def compose_spec(api_image, proxy_image, original_api, original_proxy, port):
 DB_EVIDENCE = """
 import hashlib,json
 from pathlib import Path
-from sqlalchemy import text
+from sqlalchemy import inspect,text
 from app.core.database import create_configured_database_engine
 engine=create_configured_database_engine().execution_options(postgresql_readonly=True)
 with engine.connect() as c:
@@ -164,7 +167,10 @@ with engine.connect() as c:
                 "read_only":c.scalar(text("SHOW transaction_read_only")),
                 "can_write":c.scalar(text("SELECT has_table_privilege(current_user,'daily_prices','INSERT,UPDATE,DELETE,TRUNCATE')")),
                 "revision":c.scalar(text("SELECT version_num FROM alembic_version"))}
-        for table in ('stocks','daily_prices','technical_indicators'):
+        available=set(inspect(c).get_table_names())
+        for table in ('stocks','daily_prices','technical_indicators','data_sync_jobs',
+                      'research_snapshots','research_closes'):
+            if table not in available: continue
             rows=c.execute(text(f"SELECT row_to_json(t)::text FROM {table} t ORDER BY 1")).scalars()
             digest=hashlib.sha256();count=0
             for row in rows:
@@ -181,7 +187,22 @@ def main():
     parser.add_argument("--candidate-proxy", required=True)
     parser.add_argument("--port", type=int, default=19443)
     parser.add_argument("--browser", action="store_true")
+    parser.add_argument(
+        "--existing-analysis",
+        action="store_true",
+        help="The current rollback API already provides analysis and research",
+    )
+    parser.add_argument(
+        "--research-symbol", help="Also verify an existing real research snapshot"
+    )
     args = parser.parse_args()
+    if args.research_symbol and (
+        not args.existing_analysis
+        or not re.fullmatch(r"[0-9]{6}\.(SH|SZ)", args.research_symbol)
+    ):
+        parser.error(
+            "Research symbol requires --existing-analysis and a canonical stock code"
+        )
     if not 19000 <= args.port <= 19999:
         raise ValueError("Rehearsal port must be in 19000..19999")
     os.umask(0o077)
@@ -189,7 +210,12 @@ def main():
     directory = ROOT / "data/releases" / name
     directory.mkdir(parents=True)
     file = directory / "compose.json"
-    manifest = {"project": name, "scope": "isolated-loopback-rehearsal", "stages": []}
+    manifest = {
+        "project": name,
+        "scope": "isolated-loopback-rehearsal",
+        "stages": [],
+        "checks": [],
+    }
     original_api, original_proxy = inspect(SOURCE_API), inspect(SOURCE_PROXY)
     originals = {
         value["Name"].lstrip("/"): identity(value)
@@ -204,6 +230,19 @@ def main():
         for path in sorted((ROOT / "frontend/src").rglob("*"))
         if path.is_file()
     }
+    manifest["backend_source_files"] = {
+        str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted((ROOT / "backend/app").rglob("*.py"))
+    }
+    protected_files = [
+        ROOT / ".env.production",
+        *sorted((ROOT / "config").rglob("*.json")),
+    ]
+    protected_hashes = {
+        str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in protected_files
+    }
+    manifest["protected_file_hashes"] = protected_hashes
     new_api = json.loads(run("docker", "image", "inspect", args.candidate_api))[0]["Id"]
     new_proxy = json.loads(run("docker", "image", "inspect", args.candidate_proxy))[0][
         "Id"
@@ -227,6 +266,7 @@ def main():
         str(file),
     ]
     current = None
+    active_stage = None
 
     def save():
         (directory / "manifest.json").write_text(
@@ -235,12 +275,21 @@ def main():
 
     def expect(path, status=200, **kwargs):
         actual, body = request(origin, ca, password, path, **kwargs)
+        manifest["checks"].append(
+            {
+                "stage": active_stage,
+                "path": path.split("?")[0],
+                "expected": status,
+                "actual": actual,
+            }
+        )
         if actual != status:
             raise ValueError(f"Unexpected status for {path.split('?')[0]}: {actual}")
         return body
 
     def stage(label, api_image, proxy_image, new=False):
-        nonlocal current
+        nonlocal current, active_stage
+        active_stage = label
         print("STAGE " + label, flush=True)
         file.write_text(
             json.dumps(
@@ -281,8 +330,33 @@ def main():
         )
         expect(
             "/api/v1/stocks/600519.SH/analysis?start_date=2026-01-01&end_date=2026-12-31",
-            200 if new else 404,
+            200 if new or args.existing_analysis else 404,
         )
+        if args.existing_analysis:
+            research = json.loads(
+                expect(
+                    "/api/v1/stocks/600519.SH/research?start_date=2026-01-01&end_date=2026-10-19"
+                )
+            )
+            assert research["status"] == "no_data" and research["statistics"] is None
+            if args.research_symbol:
+                symbol = args.research_symbol
+                snapshot = json.loads(
+                    expect(
+                        f"/api/v1/stocks/{symbol}/research?start_date=2026-01-01&end_date=2026-10-19"
+                    )
+                )
+                assert (
+                    snapshot["status"] == "complete"
+                    and snapshot["statistics"] is not None
+                )
+                pinned = json.loads(
+                    expect(
+                        f"/api/v1/stocks/{symbol}/research?start_date=2026-01-01&end_date=2026-10-19"
+                        f"&version={snapshot['snapshot']['id']}"
+                    )
+                )
+                assert snapshot == pinned
         result = {
             "stage": label,
             "api": api_image,
@@ -315,7 +389,6 @@ def main():
         previous = stage(
             "previous_pair", original_api["Image"], original_proxy["Image"]
         )
-        stage("new_api_old_frontend", new_api, original_proxy["Image"], True)
         db_before = json.loads(
             run(
                 *command,
@@ -334,6 +407,22 @@ def main():
             and db_before["read_only"] == "on"
             and not db_before["can_write"]
         )
+        stage("new_api_old_frontend", new_api, original_proxy["Image"], True)
+        built_sources = json.loads(
+            run(
+                *command,
+                "exec",
+                "-T",
+                "candidate-api",
+                "python",
+                "-c",
+                "import hashlib,json;from pathlib import Path;"
+                "print(json.dumps({'backend/'+str(p):hashlib.sha256(p.read_bytes()).hexdigest() "
+                "for p in Path('app').rglob('*.py')}))",
+            )
+        )
+        assert built_sources == manifest["backend_source_files"]
+        manifest["candidate_api_source_matches"] = True
         paired = stage("candidate_pair", new_api, new_proxy, True)
         assert paired["home_sha256"] != previous["home_sha256"]
         assert (
@@ -394,6 +483,12 @@ def main():
                 str(ca),
                 "--output",
                 str(directory),
+                *(["--research", "true"] if args.existing_analysis else []),
+                *(
+                    ["--research-symbol", args.research_symbol]
+                    if args.research_symbol
+                    else []
+                ),
             )
             manifest["real_browser"] = "passed"
         stage("rollback_frontend_first", new_api, original_proxy["Image"], True)
@@ -432,10 +527,25 @@ def main():
         manifest["original_services_unchanged"] = all(
             identity(inspect(name)) == record for name, record in originals.items()
         )
+        manifest["protected_files_unchanged"] = protected_hashes == {
+            str(path.relative_to(ROOT)): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in protected_files
+        }
+        if not all(
+            manifest.get(key)
+            for key in (
+                "original_services_unchanged",
+                "temporary_stack_removed",
+                "protected_files_unchanged",
+            )
+        ):
+            manifest["status"] = "failed"
         save()
         print("EVIDENCE " + str(directory / "manifest.json"), flush=True)
     assert (
-        manifest["original_services_unchanged"] and manifest["temporary_stack_removed"]
+        manifest["original_services_unchanged"]
+        and manifest["temporary_stack_removed"]
+        and manifest["protected_files_unchanged"]
     )
     print(
         "PASS paired release, real data, reverse-order rollback; original services unchanged",

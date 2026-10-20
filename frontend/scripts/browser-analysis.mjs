@@ -1,9 +1,13 @@
 // Isolated UI acceptance: every populated response is explicitly simulated, never stored.
 import assert from 'node:assert/strict'
+import fs from 'node:fs'
 import { chromium } from 'playwright'
 const baseURL = process.env.STOCKINSIGHT_WEB_URL || 'http://127.0.0.1:15173'
 assert(['127.0.0.1', 'localhost'].includes(new URL(baseURL).hostname))
-const browser = await chromium.launch({ headless: true })
+const output = process.env.STOCKINSIGHT_BROWSER_OUTPUT || '/tmp/stockinsight-overview-simulated'
+fs.mkdirSync(output, { recursive: true })
+const browser = await chromium.launch({ headless: true,
+  executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined })
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, hasTouch: true, permissions: ['clipboard-read', 'clipboard-write'] })
   const page = await context.newPage()
@@ -26,19 +30,30 @@ try {
         limit: 1000, has_more: mode === 'truncated', adjustment: 'none', price_unit: 'CNY', volume_unit: 'share', amount_unit: 'CNY' }
       const items = mode === 'empty' ? [] : bars.filter(bar => bar.trade_date >= common.start_date && bar.trade_date <= common.end_date)
       data = { symbol: stock.symbol, as_of: '2026-10-19T10:00:00Z', data_revision: 'a'.repeat(64),
-        calculation_version: 'sma-close-v1', observation_version: 'ma-observation-v1', observations: [],
+        calculation_version: 'sma-close-v1', observation_version: 'ma-observation-v1',
+        observations: mode === 'complete' ? [{ kind: 'close_vs_ma20', trade_date: items.at(-1).trade_date,
+          previous_date: null, close: '11.0000', ma20: '10.5000', previous_ma20: null,
+          value: '4.7619', formula: '(close - ma20) / ma20 * 100', text: '模拟观察：收盘价高于MA20，偏离4.7619%。' }] : [],
         prices: { ...common, items },
         indicators: { ...common, calculation_version: 'sma-close-v1', source_scope: 'current_day_input',
           items: items.map(bar => ({ symbol: bar.symbol, trade_date: bar.trade_date, calculation_version: 'sma-close-v1',
-            ma5: '10.1234', ma20: '10.5000', ma60: null, computed_at: bar.fetched_at, fetched_at: bar.fetched_at,
+            ma5: '10.1234', ma20: mode === 'out_of_sync' ? '999.0000' : '10.5000', ma60: null, computed_at: bar.fetched_at, fetched_at: bar.fetched_at,
             source: bar.source, adjustment: 'none' })) },
-        health: { status: mode === 'empty' ? 'no_data' : mode === 'truncated' ? 'pending' : 'incomplete', latest_trade_date: '2026-10-19',
+        health: { status: mode === 'empty' ? 'no_data' : mode === 'complete' ? 'complete'
+          : ['truncated', 'input_gap', 'out_of_sync'].includes(mode) ? 'pending' : 'incomplete', latest_trade_date: '2026-10-19',
           expected_trade_date: '2026-10-19', checked_start: common.start_date, checked_end: common.end_date,
-          expected_count: items.length + 1, observed_count: items.length, missing_dates: ['2026-10-12'], unexpected_dates: [],
-          halt_dates: [], halt_sources: [], calendar_source: 'fixture_simulated_calendar', reasons: mode === 'truncated' ? ['range_truncated'] : ['unexplained_missing_dates'],
-          source_changes: [], indicator_status: 'verified' } }
+          expected_count: items.length + (mode === 'ok' ? 1 : 0), observed_count: items.length, missing_dates: mode === 'ok' ? ['2026-10-12'] : [], unexpected_dates: [],
+          halt_dates: [], halt_sources: [], calendar_source: 'fixture_simulated_calendar',
+          reasons: mode === 'complete' ? [] : mode === 'input_gap' ? ['indicator_input_gap']
+            : mode === 'out_of_sync' ? ['indicators_out_of_sync'] : mode === 'truncated' ? ['range_truncated'] : ['unexplained_missing_dates'],
+          source_changes: [], indicator_status: mode === 'out_of_sync' ? 'out_of_sync' : 'verified' } }
     } else if (url.pathname.endsWith('/coverage')) data = { covered_stocks: 1, expected_trade_date: '2026-10-19', calendar_source: 'fixture_simulated',
       items: [{ symbol: stock.symbol, latest_trade_date: '2026-10-19', price_count: 105, status: 'available' }] }
+    else if (url.pathname.endsWith('/research')) data = { symbol: stock.symbol,
+      start_date: url.searchParams.get('start_date'), end_date: url.searchParams.get('end_date'),
+      status: 'no_data', snapshot: null, statistics: null, reasons: ['snapshot_unavailable'],
+      missing_dates: [], halt_dates: [], halt_sources: [], calendar_source: 'fixture_simulated',
+      algorithm_version: 'qfq-close-statistics-v1', formulas: {}, value_unit: 'ratio', disclosure: '模拟研究响应，无真实快照。' }
     else if (url.pathname.endsWith(stock.symbol)) data = stock
     else data = { items: [stock], total: 1, page: 1, page_size: 20 }
     await route.fulfill({ json: data })
@@ -72,7 +87,7 @@ try {
   await page.locator('.chart-canvas svg').waitFor()
   await page.getByLabel('进阶视图', { exact: false }).check()
   await page.getByText('存在未解释的缺失交易日', { exact: false }).waitFor()
-  await page.screenshot({ path: '/tmp/stockinsight-round1-desktop.png', fullPage: true })
+  await page.screenshot({ path: `${output}/simulated-desktop.png`, fullPage: true })
   await page.setViewportSize({ width: 390, height: 844 })
   await page.locator('.chart-canvas').scrollIntoViewIfNeeded()
   const beforeTap = await page.getByLabel('选中交易日').inputValue()
@@ -81,7 +96,7 @@ try {
   const tooltipDate = (await page.locator('.chart-canvas text').allTextContents()).filter(text => /^\d{4}-\d{2}-\d{2}$/.test(text)).at(-1)
   assert.equal(await page.getByLabel('选中交易日').inputValue(), tooltipDate)
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
-  await page.screenshot({ path: '/tmp/stockinsight-round1-mobile.png', fullPage: true })
+  await page.screenshot({ path: `${output}/simulated-mobile.png`, fullPage: true })
   mode = 'truncated'
   await page.getByRole('button', { name: '查询行情', exact: true }).click()
   await page.getByText('当前仅显示区间最早的 1000 条', { exact: false }).waitFor()
@@ -101,6 +116,25 @@ try {
   await page.getByRole('button', { name: '近3月', exact: true }).click()
   resume?.()
   await page.locator('.chart-canvas svg').waitFor()
+  mode = 'input_gap'
+  await page.getByRole('button', { name: '查询行情', exact: true }).click()
+  await page.getByText('均线使用的前置历史存在缺口', { exact: true }).waitFor()
+  await page.getByText('暂不生成综合观察', { exact: false }).waitFor()
+  mode = 'out_of_sync'
+  await page.getByRole('button', { name: '查询行情', exact: true }).click()
+  await page.getByText('均线待重新计算，当前日期暂不展示均线值。', { exact: true }).waitFor()
+  assert(!(await page.locator('[aria-label="选中日期行情"]').innerText()).includes('999.0000'))
+  await page.screenshot({ path: `${output}/simulated-out-of-sync.png`, fullPage: true })
+  mode = 'complete'
+  await page.getByRole('button', { name: '查询行情', exact: true }).click()
+  await page.getByText('模拟观察：收盘价高于MA20，偏离4.7619%。', { exact: false }).waitFor()
+  await page.getByText('查看计算依据', { exact: true }).click()
+  await page.getByText('公式：(close - ma20) / ma20 * 100 = 4.7619', { exact: true }).waitFor()
+  assert.equal(await page.getByText('暂不生成综合观察', { exact: false }).count(), 0)
   assert.deepEqual(errors, [])
-  console.log('PASS simulated snapshot: coverage, health, pagination, date link/refresh/keyboard, shortcuts, 390px/touch, truncation/empty/error/retry/stale request')
+  fs.writeFileSync(`${output}/browser-simulated.json`, JSON.stringify({ status: 'passed', simulated: true,
+    desktop: true, mobile_390: true, pagination: true, date_link_keyboard_touch: true,
+    truncation_empty_error_retry_cancellation: true, input_gap_suppresses_summary: true,
+    out_of_sync_card_hides_values: true, complete_summary_evidence: true, page_errors: errors.length }, null, 2))
+  console.log('PASS simulated snapshot: coverage, health, pagination, date link/refresh/keyboard, shortcuts, 390px/touch, truncation/empty/error/retry/stale request, input gap, out-of-sync card and summary evidence')
 } finally { await browser.close() }

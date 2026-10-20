@@ -86,3 +86,9 @@ def test_mount_must_be_exactly_one_readonly_entry():
     for source in (writable, {"Mounts": []}, {"Mounts": api["Mounts"] * 2}):
         with pytest.raises(ValueError):
             mount_source(source, "/run/secrets/db_password")
+
+
+@pytest.mark.parametrize("port", [18443, 18999, 20000, "19443", True])
+def test_rehearsal_refuses_existing_entrypoint_and_outside_dedicated_ports(port):
+    with pytest.raises(ValueError, match="Rehearsal port"):
+        compose_spec("app", "proxy", source_api(), source_proxy(), port)
