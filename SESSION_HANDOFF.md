@@ -1,5 +1,19 @@
 # StockInsight 会话交接
 
+## 2026-10-20：单股概览现有API/代理正式应用（本次最新）
+
+用户明确授权“单独处理现有API/代理的正式应用”，已按先API后proxy完成18443发布，原邀请认证和TLS不变。当前API2445a6691146（容器1c1fe43c7fab，10:03:57启动），proxyaf1eafeaa34e（容器7e91da490e88，10:04:10启动），API最终healthy。私有env仅APP_IMAGE/PROXY_IMAGE原子改为精确不可变ID、原权限和其他内容保留。详细镜像、数据、启动异常和回滚见[正式回执](docs/OVERVIEW_PUBLISHED_20261020.md)。
+
+本轮实际验证：deploy/tests 50 passed；18443发布前/新API旧前端/新配套共76项HTTP全部通过，真实桌面/390px无脚本错误、日期卡/触屏/来源只读/学习正常；7月1日至10月19日73条区间complete/verified、两条观察和公式正常，000166真实研究快照及指定版本通过，原五股no_data保留。默认一年及年初范围因日历/前置输入覆盖不足保持pending。没有修改业务源码，未重跑前轮490后端/56前端。
+
+六表哈希/行数前后一致（5223/18858/18858/798/2/9998），schema0002、si_api只读角色不变；其他6容器ID/镜像/StartedAt、API/proxy实际服务边界、凭据与配置哈希及原CA不变。策略仍tencent/revision2，不改停牌登记或康佳10-19缺口。既有加密备份20261019T114050Z-a3eacbdf归档哈希实核通过，remote_verified=false，未新备份或恢复。2次启动探测502和1次URLError后恢复，正式门禁均通过，不承诺零中断；本次未触发回滚。
+
+证据data/releases/overview-live-20261020-100351-70c93e/manifest.json，同目录执行脚本、HTTP/数据库保护结果、浏览器日志和真实截图；私有env原文件备份仅忽略目录保存。旧APIdecf313e8add/proxy9d6dcc593702保留，退回时按准备报告先proxy再API并同步私有env两个旧键，保留0002及业务数据。未开公网、采购、改动其他服务或执行migration。当前只读入口https://localhost:18443刷新可见本次更新。
+
+Git仍feature/data-repair-round-two，原四份未提交文档及未跟踪评估保留，发布前补丁/tmp/stockinsight-overview-live-existing.patch。本轮仅发布文档作独立本地提交，最终SHA见git log；不合并main/fetch/push/打标签。无需购买服务器。
+
+下一会话：先核对正式回执与当前两镜像、API健康、原数据问题；根据实际反馈处理使用问题，GitHub同步单独授权。不得回用10月19日第一轮旧回滚点、回滚Schema、补造康佳数据或自动开公网。部署已完成，不重复应用候选；如需下一次应用，应重新核验当时回滚基线和配套验收。
+
 ## 2026-10-20：单股概览配套发布准备（本次最新）
 
 用户要求继续单独准备配套发布、浏览器验收及回滚，未授权实际切换现有服务或推送。本轮已完成，精确镜像、运行环境、证据、真实数据状态、待执行局部应用与逆序回滚命令见[发布报告](docs/OVERVIEW_RELEASE_20261020.md)。

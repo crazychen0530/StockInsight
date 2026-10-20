@@ -244,3 +244,7 @@ python3 scripts/verify_production.py
 ## 2026-10-19 第二轮Schema与配套发布
 
 本地18443已在加密备份及独立恢复验证后升级至0002_research_snapshots，只替换API/代理。部署形态不变，研究采集仍为显式CLI。回滚先旧前端再旧API，保留新增表和已补上市资料；Schema降级只在隔离库验收，不能因应用回退删除生产数据。镜像、证据及真实上游限制见[本轮回执](ANALYSIS_ROUND_TWO_PUBLISHED_20261019.md)。
+
+## 2026-10-20 单股概览正式应用
+
+用户明确授权后仅更新现有API与proxy至2445a6691146/af1eafeaa34e，18443的76项HTTP及真实桌面/390px、摘要/研究版本通过。六张业务表、其他六容器、认证/CA及服务边界不变；私有env仅原子更新两个镜像ID。先proxy后API回滚到decf313e8add/9d6dcc593702，保留0002和业务数据。精确镜像、启动瞬断、备份限制和证据见[正式应用回执](OVERVIEW_PUBLISHED_20261020.md)，具体回滚命令沿用[配套准备报告](OVERVIEW_RELEASE_20261020.md)。
