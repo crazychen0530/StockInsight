@@ -42,9 +42,15 @@ describe('local query pages', () => {
     await router.back()
     await flushPromises()
     expect(router.currentRoute.value.query.page).toBe('1')
+    const detailNavigation = new Promise<void>(resolve => {
+      const unregister = router.afterEach(() => {
+        unregister()
+        resolve()
+      })
+    })
     await wrapper.get('tbody a').trigger('click')
-    await flushPromises()
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/stocks/000001.SZ'))
+    await detailNavigation
+    expect(router.currentRoute.value.path).toBe('/stocks/000001.SZ')
     await flushPromises()
     expect(wrapper.text()).toContain('基础资料更新时间暂未收录')
     expect(wrapper.text()).toContain('10.1234')
