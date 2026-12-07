@@ -65,6 +65,8 @@ public-stop请求当前根目录脚本窗口关闭；也可在启动终端Ctrl+C
 
 ### public 在隧道注册后退出
 
+后续同日用户复测发现首页200而/stocks返回530，退出阶段为public_gates。现在每项公网GET检查都有约60秒的限时传输/边缘错误等待（单次探测收尾可能再耗时25秒），包括必须最终404的隐藏路径；错误地返回200不会通过隐藏路径检查，写方法门禁仍严格要求拒绝。state.read_gate_probes保留各项尝试，失败提示显示具体路径与HTTP状态。短时门禁通过不能证明Quick Tunnel全程稳定；持续530仍清理本轮入口。
+
 2026-10-14 实际失败证据中，原HTTPS的11项检查通过、Tunnel已registered，但公网首页探测 `last_curl_exit=6`（域名解析失败）；稍后同域名能解析且旧窗口返回530。该证据指向启动时临时DNS不可用，不能据此确定是DNS发布延迟还是本机解析网络问题。
 
 脚本现在在隧道注册后增加约120秒的限时DNS/HTTPS就绪等待，仅重试解析、连接、超时及502/503/504/530等启动错误；TLS校验失败或非预期状态仍终止。就绪后仍须通过全部19项公网只读门禁才打印可用地址。DNS等待预算不包含单次最多25秒探测的收尾，默认8小时窗口仍从Tunnel进程启动计时。
@@ -72,6 +74,26 @@ public-stop请求当前根目录脚本窗口关闭；也可在启动终端Ctrl+C
 若仍失败，终端会提示DNS/HTTPS错误类别并打印本次脱敏证据目录。检查其中的 `state.json`（stage、last_curl_exit、startup_last_result、failure_type）与 `gates.json`；仅registered不代表公网可用。保持终端与网络正常，稍后重试原命令 `./stockinsight.sh public`。不通过修改系统DNS或关闭TLS校验来掩盖错误。
 
 本次 `./stockinsight.sh public --seconds 60` 实际通过原HTTPS11项与公网19项门禁，随后退出并清理自己的进程/临时容器；这不是8小时稳定性或用户手机浏览器验收。
+
+### Windows浏览器提示ERR_CERT_AUTHORITY_INVALID
+
+本地18443使用Caddy内部CA，容器信任不等于Windows浏览器信任。先在WSL运行 `python3 scripts/verify_production.py` 核验服务器证书链/主机名，不能使用忽略证书错误代替。2026-10-13实测11项通过；本机证书有效期2026-10-12至2036-08-20，证书DER的SHA256为 `F5F2AAF3F57BCA055075368C7DBC169BB43853A9BDD24E31260EA7C8C684C299`。不要将证书/私钥提交Git，不复制Caddy私钥。
+
+在**Windows PowerShell（不是WSL终端）**执行以下当前主机专用命令：
+
+```powershell
+$ca = '\\wsl.localhost\Ubuntu-24.04\home\crazychen\myprojects\StockInsight\secrets\production\local-ca.crt'
+$cert = [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($ca)
+$hash = [BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($cert.RawData)).Replace('-', '')
+if ($hash -ne 'F5F2AAF3F57BCA055075368C7DBC169BB43853A9BDD24E31260EA7C8C684C299') { throw 'CA fingerprint changed; verify the running server before importing.' }
+Import-Certificate -FilePath $ca -CertStoreLocation Cert:\CurrentUser\Root
+```
+
+仅信任当前Windows用户，不写LocalMachine或关闭TLS。根CA信任并不限于localhost，会信任该CA签发的其他证书；仅在本人受控开发机操作并保护CA私钥。如出现系统确认，请核对后由本人确认。退出并重新打开浏览器，再访问 `https://localhost:18443/learn`，随后使用原preview认证。Chrome/Edge按Windows本地信任策略使用该证书；受组织策略管理或其他浏览器若仍报错，先核对其实际信任策略，不盲目再次导入或关闭安全检查。
+
+撤销本次特定根证书信任（仅确定不再需要时）：Windows PowerShell执行 `Remove-Item 'Cert:\CurrentUser\Root\A449693710D2FFE3AE903844341ED49A6FAE8265'`，不会删除服务器证书或数据。CA更换后需重新核验指纹，不能继续照搬此旧指纹。
+
+本轮WSL调用powershell.exe返回Permission denied，故**未实际导入Windows信任库，也未声称用户浏览器已修复**；需用户完成上述系统侧步骤并反馈。公网trycloudflare入口的浏览器证书与这份本地CA不同，不需将本地CA发给公网访客。
 
 Docker不可用：在原环境启动Docker/WSL后重试；需要sudo时由用户自行操作。容器缺失/拓扑改变：脚本拒绝自动重建，请按原运行手册恢复。18843端口被占用：先看status及是否有旧窗口，不停止未知进程。官方工具下载/隧道失败：检查网络及代理，保留脱敏证据；不关闭证书校验或映射数据库绕过问题。
 

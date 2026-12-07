@@ -96,9 +96,21 @@ Git开始和结束均feature/data-repair-round-two，HEAD0a44779；开始已有C
 
 下一会话可直接执行：阅读AGENTS、最新规划/任务/交接/ADR及docs/ANALYSIS_ROUND_ONE.md，检查feature/analysis-round-one提交与原未提交文档；准备API和前端同时发布的具体镜像、日历/停牌只读挂载、真实数据与回滚验收。当前仅完成源码和隔离验收，按后续明确授权决定既有服务发布、合并main与push；不扩大到第二阶段研究指标，不覆盖原手工改动。
 
+## 2026-10-19：当前分析能力与交互扩展评估
+
+本轮用户仅要求分析可拓展功能。已核对当前工作区源码及官方AKShare口径文档，形成[扩展评估](docs/ANALYSIS_CAPABILITY_REVIEW_20261019.md)，建议先数据体检、确定性摘要与详情分层，再评审复权、风险、同业和财报功能。未改业务代码、数据库、服务或部署，未运行业务测试或核验远端实时状态。开始时feature/dev-scheduler-recovery，HEAD7b55e06，原CHANGELOG、TASKS、SESSION_HANDOFF及docs/LOCAL_SERVER.md已有未提交修改，均保留；仅追加本轮记录与新评估文档。不提交、不推送；无需买服务器。
+
+下一次可复制：阅读AGENTS及最新规划/任务/交接/决策和docs/ANALYSIS_CAPABILITY_REVIEW_20261019.md，先设计股票级数据体检API及详情页状态卡，明确日历、上市/停牌资料不足时的状态与读取一致性；形成字段、样例、Schema影响及验收方案，再按用户确认范围实施。保护原有未提交文档、既有服务和数据。
+
+> 530门禁修复补记（2026-10-14，最新）：用户复测窗口public-20261014-201946-ddd499bd的首页200、/stocks530，failure_type=AssertionError、stage=public_gates；上一版只等待首页就绪，未覆盖后续GET，这是此前修复遗漏。现将所有只读GET门禁纳入每项60秒限时传输/边缘错误重试，最终仍须返回原预期状态；隐藏路径200、TLS错误和写方法门禁不放宽。每项尝试保存到state.read_gate_probes，失败终端显示路径及HTTP状态。原分支40项运维测试、隔离main39项及Ruff/diff通过；先后两轮真实公网19项门禁通过（public-20261014-202204-ad585058、最终版public-20261014-202322-91bc2895），不宣称实际捕获到530恢复或8小时稳定性验收。修复提交main为15b79ec；沿用用户此前对此修复提交/合并/推送的明确授权同步。原scheduler提交与Windows CA未提交改动仍保留，未改数据库/Schema/部署/依赖，无需买服务器。下一次可复制：运行./stockinsight.sh public，若再次失败，提供输出的证据路径，核对read_gate_probes和gates，不关闭TLS或将失败门禁改判通过。
+
+> 公网修复Git交付补记（2026-10-14，替代上文未授权/未提交状态）：用户明确授权本次修复提交、合并及推送。公网修复已从原开发分支提取为独立提交336028f，经feature/public-startup-fix快进合并main，并成功正常推送origin/main（0442fe4→336028f）。未将上一轮scheduler提交181096a或原Windows CA未提交文档纳入本次main交付；这些内容完整保留于原工作区。隔离main运维测试35 passed（原分支36项含上一轮scheduler测试）、Ruff和diff通过。无业务Schema/架构变化，无需买服务器；本补记随后按同次授权作为文档提交同步，最终SHA以Git日志为准。原项目目录仍在feature/dev-scheduler-recovery，main位于临时集成worktree。下一次可复制：按AGENTS读取最新交接，复核main/origin/main及原工作区未提交改动，再执行./stockinsight.sh public确认实际访问；若继续处理scheduler合并或Windows CA问题，另按当轮需求执行，不覆盖原改动。
+
 更新时间：2026-10-13，Asia/Shanghai。当前工作目录 `/home/crazychen/myprojects/StockInsight`。
 
 > 最新public修复（2026-10-14，优先于历史状态）：用户反馈根目录public失败。证据public-20261014-200710-f2d6e9ab显示原HTTPS11项通过、Tunnel registered=true，但公网首页curl6（DNS解析失败），进程按失败清理；后续宿主解析成功且旧URL530，未确定具体DNS根因。business_tunnel增加约120秒限时启动等待，只对DNS/连接/超时及暂未就绪状态重试，证书错误和非预期状态仍失败；所有19项门禁保留。终端增加安全错误说明及证据路径。36项deploy/tests、Ruff、bash语法/diff检查通过。实际60秒public演练证据public-20261014-201241-3fd4ab5b，11项本地与19项公网通过，随后自动退出清理；不声称手机或8小时稳定性已验收。没有Schema/migration、核心架构或生产配置变更，无需采购。当前feature/dev-scheduler-recovery，HEAD181096a；本轮修复未提交/合并/push，原Windows CA相关三文件未提交改动已保留。下一次可复制：按AGENTS读取当前交接，执行./stockinsight.sh public并确认终端打印公网地址及手机访问；若失败，读取其提示的state/gates并按stage/curl退出码诊断，保护原服务与数据，不关闭TLS。仅按用户后续授权决定合并和推送。
+
+> 最新TLS问题：用户访问localhost18443报ERR_CERT_AUTHORITY_INVALID。服务端本地CA有效且11项严格CA/主机名/认证检查通过；Windows信任状态无法读取，powershell.exe在当前执行环境被Permission denied拒绝。未更改Windows证书库、服务配置或TLS检查；docs/LOCAL_SERVER.md提供当前CA的SHA256固定校验后导入CurrentUser Root及撤销命令，须用户在Windows PowerShell执行并重新打开浏览器确认。OPS-TLS-01仍IN PROGRESS，不能声称浏览器修复完成。无需买服务器；此文档更新未合并/push。下一步：让用户反馈导入结果和浏览器是否仍报错，若未解决，检查实际浏览器/Windows证书库而非忽略证书错误。
 
 > 最新运维修复：用户随后明确授权修复开发scheduler重启。开发数据库原为exited255且restart=no，scheduler为unless-stopped，导致storage_error循环；已恢复原db并将其策略统一为unless-stopped（同时更新compose.yaml）。scheduler自行恢复，4股更新至2026-10-13、0失败，重启计数稳定61。无Schema/migration/生产改动，开发API/web保持停止。28项配置/调度测试、Ruff及11项生产HTTPS检查通过，未重启Docker/WSL。当前修复分支feature/dev-scheduler-recovery，基线main/缓存origin/main为0442fe4；本次仅本地提交，未获新一轮merge/push授权。开发库最初退出原因仍未知，原M6风险不改判，无需买服务器。下次可复制：按AGENTS读取交接，复核开发db健康与scheduler重启计数，根据用户授权决定将本次修复合并推送；不要自动重启生产或开启公网窗口。
 
